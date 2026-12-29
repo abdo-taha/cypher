@@ -27,3 +27,13 @@ For a lasting change to package responsibilities or system behavior, add a numbe
 - [ ] Report the checks you ran and any you could not run.
 - [ ] Update affected documentation and link any new conventions or decisions.
 - [ ] Check the diff for credentials, local configuration and unrelated files.
+
+## Merge a pull request
+
+Use **Squash and merge** so each pull request produces one commit on `main`. Write the title in [Conventional Commits](https://www.conventionalcommits.org/) format and include the PR number once at the end.
+
+```text
+feat(planning): evaluate issue eligibility for planning (#1)
+```
+
+Choose a type such as `feat`, `fix`, `docs` or `test`. Add a scope when it helps identify the affected area. Describe the outcome in the imperative and use the commit body to explain important behavior or decisions. Omit intermediate review edits.
