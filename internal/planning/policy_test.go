@@ -7,7 +7,7 @@ import (
 	"github.com/abdo-taha/cypher/internal/issue"
 )
 
-func TestCanQueue(t *testing.T) {
+func TestIsEligibleForPlanning(t *testing.T) {
 	const label = "agent-ready"
 	policy := Policy{Label: label, TrustedLabelerIDs: []int64{42, 73}}
 	first := issue.LabelEvent{ID: 1, ActorID: 42, Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
@@ -48,13 +48,13 @@ func TestCanQueue(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := tt.policy.CanQueue(tt.input)
+			got, ok := tt.policy.IsEligibleForPlanning(tt.input)
 			var want issue.LabelEvent
 			if tt.want {
 				want = tt.input.History.Events[2]
 			}
 			if ok != tt.want || got != want {
-				t.Fatalf("CanQueue() = (%+v, %t), want (%+v, %t)", got, ok, want, tt.want)
+				t.Fatalf("IsEligibleForPlanning() = (%+v, %t), want (%+v, %t)", got, ok, want, tt.want)
 			}
 		})
 	}

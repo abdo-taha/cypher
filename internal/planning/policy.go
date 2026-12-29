@@ -12,9 +12,9 @@ type Policy struct {
 	TrustedLabelerIDs []int64
 }
 
-// CanQueue returns the event to use for deduplication if the issue qualifies.
+// IsEligibleForPlanning returns the event to use for deduplication if the issue qualifies.
 // The caller is responsible for persisting and queueing the task.
-func (p Policy) CanQueue(i issue.Issue) (issue.LabelEvent, bool) {
+func (p Policy) IsEligibleForPlanning(i issue.Issue) (issue.LabelEvent, bool) {
 	if !i.Open || i.PullRequest || !i.HasLabel(p.Label) {
 		return issue.LabelEvent{}, false
 	}
