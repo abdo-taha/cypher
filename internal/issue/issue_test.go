@@ -5,10 +5,10 @@ import (
 	"time"
 )
 
-func TestCurrentLabelApplication(t *testing.T) {
+func TestLatestLabelEvent(t *testing.T) {
 	const label = "agent-ready"
 	const owner = 42
-	open := Issue{Open: true, Labels: []string{"bug", label}}
+
 	first := LabelEvent{ID: 1, ActorID: owner, Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
 	removed := LabelEvent{ID: 2, ActorID: owner, Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
 	again := LabelEvent{ID: 3, ActorID: owner, Label: label, Action: "labeled", CreatedAt: time.Unix(102, 0)}
@@ -25,34 +25,40 @@ func TestCurrentLabelApplication(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		issue  Issue
 		events []LabelEvent
 		wantID int64
 	}{
-		{"current application", open, []LabelEvent{first}, 1},
-		{"missing current label", Issue{Open: true}, []LabelEvent{first}, 0},
-		{"missing history", open, nil, 0},
-		{"latest removal", open, []LabelEvent{removed, first}, 0},
-		{"different actor reapplies", open, []LabelEvent{first, removed, other}, 3},
-		{"relabel newest first", open, []LabelEvent{again, removed, first}, 3},
-		{"unrelated change", open, []LabelEvent{first, unrelated}, 1},
-		{"ambiguous latest", open, []LabelEvent{tied, first}, 0},
-		{"earlier tie resolved", open, []LabelEvent{first, tied, again}, 3},
-		{"missing time", open, []LabelEvent{first, undated}, 0},
-		{"missing label name", open, []LabelEvent{first, unnamed}, 0},
+		{"label added", []LabelEvent{first}, 1},
+		{"only unrelated events", []LabelEvent{unrelated}, 0},
+		{"missing history", nil, 0},
+		{"latest removal", []LabelEvent{removed, first}, 2},
+		{"different actor reapplies", []LabelEvent{first, removed, other}, 3},
+		{"relabel newest first", []LabelEvent{again, removed, first}, 3},
+		{"unrelated change", []LabelEvent{first, unrelated}, 1},
+		{"ambiguous latest", []LabelEvent{tied, first}, 0},
+		{"earlier tie resolved", []LabelEvent{first, tied, again}, 3},
+		{"missing time", []LabelEvent{first, undated}, 0},
+		{"missing label name", []LabelEvent{first, unnamed}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			tt.issue.History = History{Events: tt.events, Complete: true}
-			got, ok := tt.issue.CurrentLabelApplication(label)
+			i := Issue{History: History{Events: tt.events, Complete: true}}
+			got, ok := i.LatestLabelEvent(label)
 			if ok != (tt.wantID != 0) || got.ID != tt.wantID {
-				t.Fatalf("got event %d, approved=%t; want event %d", got.ID, ok, tt.wantID)
+				t.Fatalf("got event %d, found=%t; want event %d", got.ID, ok, tt.wantID)
 			}
 		})
 	}
 
-	open.History.Events = []LabelEvent{first}
-	if _, ok := open.CurrentLabelApplication(label); ok {
-		t.Error("approved incomplete history")
+	incomplete := Issue{History: History{Events: []LabelEvent{first}}}
+	if _, ok := incomplete.LatestLabelEvent(label); ok {
+		t.Error("accepted incomplete history")
+	}
+}
+
+func TestHasLabel(t *testing.T) {
+	i := Issue{Labels: []string{"bug", "agent-ready"}}
+	if !i.HasLabel("agent-ready") || i.HasLabel("missing") {
+		t.Error("expected only current labels to match")
 	}
 }

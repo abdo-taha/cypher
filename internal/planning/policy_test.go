@@ -18,6 +18,10 @@ func TestCanQueue(t *testing.T) {
 			Complete: true, Events: []issue.LabelEvent{first, removed, latest},
 		}}
 	}
+	missingLabel := candidate(42)
+	missingLabel.Labels = nil
+	latestRemoval := candidate(42)
+	latestRemoval.History.Events = []issue.LabelEvent{first, removed}
 	closed := candidate(42)
 	closed.Open = false
 	pr := candidate(42)
@@ -36,6 +40,8 @@ func TestCanQueue(t *testing.T) {
 		{"untrusted relabel invalidates earlier trust", policy, candidate(99), false},
 		{"empty trust list", Policy{Label: label}, candidate(42), false},
 		{"missing actor", Policy{Label: label, TrustedLabelerIDs: []int64{0}}, candidate(0), false},
+		{"label absent despite addition", policy, missingLabel, false},
+		{"latest removal despite present label", policy, latestRemoval, false},
 		{"closed", policy, closed, false},
 		{"pull request", policy, pr, false},
 		{"incomplete history", policy, incomplete, false},
