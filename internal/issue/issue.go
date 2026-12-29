@@ -1,4 +1,4 @@
-// Package issue evaluates whether a GitHub issue qualifies for planning.
+// Package issue models GitHub issues and their label history.
 package issue
 
 import (
@@ -10,6 +10,7 @@ type Issue struct {
 	Open        bool
 	PullRequest bool
 	Labels      []string
+	History     History
 }
 
 type LabelEvent struct {
@@ -26,17 +27,17 @@ type History struct {
 	Complete bool
 }
 
-// Approval returns the trusted label event for deduplication. Distinct events
+// CurrentLabelApplication finds the current label event. Distinct events
 // tied for the latest timestamp cannot establish the order of changes.
-func (i Issue) Approval(label string, trustedID int64, history History) (LabelEvent, bool) {
-	if !i.Open || i.PullRequest || !history.Complete || trustedID <= 0 ||
+func (i Issue) CurrentLabelApplication(label string) (LabelEvent, bool) {
+	if !i.History.Complete ||
 		label == "" || !slices.Contains(i.Labels, label) {
 		return LabelEvent{}, false
 	}
 
 	var latest LabelEvent
 	var ambiguous bool
-	for _, event := range history.Events {
+	for _, event := range i.History.Events {
 		if event.Label == "" {
 			return LabelEvent{}, false
 		}
@@ -54,7 +55,7 @@ func (i Issue) Approval(label string, trustedID int64, history History) (LabelEv
 		}
 	}
 
-	if ambiguous || latest.Action != "labeled" || latest.ActorID != trustedID {
+	if ambiguous || latest.Action != "labeled" {
 		return LabelEvent{}, false
 	}
 	return latest, true

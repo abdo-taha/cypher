@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestApproval(t *testing.T) {
+func TestCurrentLabelApplication(t *testing.T) {
 	const label = "agent-ready"
 	const owner = 42
 	open := Issue{Open: true, Labels: []string{"bug", label}}
@@ -29,15 +29,12 @@ func TestApproval(t *testing.T) {
 		events []LabelEvent
 		wantID int64
 	}{
-		{"trusted addition", open, []LabelEvent{first}, 1},
-		{"untrusted addition", open, []LabelEvent{other}, 0},
-		{"closed", Issue{Labels: open.Labels}, []LabelEvent{first}, 0},
-		{"pull request", Issue{Open: true, PullRequest: true, Labels: open.Labels}, []LabelEvent{first}, 0},
+		{"current application", open, []LabelEvent{first}, 1},
 		{"missing current label", Issue{Open: true}, []LabelEvent{first}, 0},
 		{"missing history", open, nil, 0},
 		{"latest removal", open, []LabelEvent{removed, first}, 0},
-		{"untrusted relabel", open, []LabelEvent{first, removed, other}, 0},
-		{"trusted relabel newest first", open, []LabelEvent{again, removed, first}, 3},
+		{"different actor reapplies", open, []LabelEvent{first, removed, other}, 3},
+		{"relabel newest first", open, []LabelEvent{again, removed, first}, 3},
 		{"unrelated change", open, []LabelEvent{first, unrelated}, 1},
 		{"ambiguous latest", open, []LabelEvent{tied, first}, 0},
 		{"earlier tie resolved", open, []LabelEvent{first, tied, again}, 3},
@@ -46,18 +43,16 @@ func TestApproval(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := tt.issue.Approval(label, owner, History{Events: tt.events, Complete: true})
+			tt.issue.History = History{Events: tt.events, Complete: true}
+			got, ok := tt.issue.CurrentLabelApplication(label)
 			if ok != (tt.wantID != 0) || got.ID != tt.wantID {
 				t.Fatalf("got event %d, approved=%t; want event %d", got.ID, ok, tt.wantID)
 			}
 		})
 	}
 
-	if _, ok := open.Approval(label, owner, History{Events: []LabelEvent{first}}); ok {
+	open.History.Events = []LabelEvent{first}
+	if _, ok := open.CurrentLabelApplication(label); ok {
 		t.Error("approved incomplete history")
-	}
-	first.ActorID = 0
-	if _, ok := open.Approval(label, 0, History{Events: []LabelEvent{first}, Complete: true}); ok {
-		t.Error("approved missing actor and trusted IDs")
 	}
 }
