@@ -1,0 +1,40 @@
+# Engineering conventions
+
+These conventions began in [PR #1](https://github.com/abdo-taha/cypher/pull/1). See [Contributing](../CONTRIBUTING.md) for how to update them during review.
+
+## Name operations at the call site
+
+Read the receiver and method together. Let the receiver supply context and the method describe the operation.
+
+```go
+event, found := issue.LatestLabelEvent(label)
+```
+
+Here, `found` means the history identifies a unique latest change. A removal is a valid result.
+
+```go
+event, eligible := planningPolicy.Evaluate(issue)
+```
+
+Here, `eligible` means the issue qualifies for planning. Use the returned event for deduplication only when eligibility is true. Choose boolean names that make this distinction clear.
+
+## Keep facts, rules and actions separate
+
+- A model owns related facts. An issue carries its labels and history, including whether all pages were read.
+- A policy evaluates those facts against configuration. Keep trusted GitHub account IDs in the planning policy and support multiple accounts through `trusted_labeler_ids`.
+- The caller handles side effects such as storing a task or adding it to a queue. Evaluating the same input twice should give the same answer without starting work.
+
+[ADR-0001](decisions/0001-separate-planning-policy.md) explains why the order of these operations matters.
+
+## Extract helpers around distinct questions
+
+Prefer a helper when its name clarifies a step. In [the issue model](../internal/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
+
+## Test behavior at each boundary
+
+Use table-driven tests for variations of one rule. Give each case a name that identifies the scenario.
+
+- [Issue tests](../internal/issue/issue_test.go) cover event ordering, absent data and conflicting timestamps.
+- [Policy tests](../internal/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
+
+When a case crosses both boundaries, verify each result. For example, a removal should be discoverable in history and should block planning.
