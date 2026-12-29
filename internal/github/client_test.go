@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/abdo-taha/cypher/internal/planning"
+	"github.com/abdo-taha/cypher/internal/watcher"
 )
 
 const added = `[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:00:00Z"}]`
@@ -38,8 +39,9 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
+	var source watcher.IssueSource = c
 	policy := planning.Policy{Label: "agent-ready", TrustedLabelerIDs: []int64{42}}
-	issues, err := c.OpenIssues(ctx, policy.Label)
+	issues, err := source.OpenIssues(ctx, policy.Label)
 	if err != nil || len(issues) != 2 || issues[0].Number != 4 || issues[1].Number != 5 {
 		t.Fatalf("issues=%v err=%v", issues, err)
 	}
@@ -47,7 +49,7 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		if i.History.Complete {
 			t.Fatal("history marked complete before loading")
 		}
-		i.History, err = c.LabelHistory(ctx, i.Number)
+		i.History, err = source.LabelHistory(ctx, i.Number)
 		if err != nil {
 			t.Fatal(err)
 		}

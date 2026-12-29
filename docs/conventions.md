@@ -38,3 +38,9 @@ Use table-driven tests for variations of one rule. Give each case a name that id
 - [Policy tests](../internal/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
 
 When a case crosses both boundaries, verify each result. For example, a removal should be discoverable in history and should block planning.
+
+## Define external dependencies through interfaces first
+
+Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.
+
+For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
