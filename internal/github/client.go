@@ -1,0 +1,140 @@
+// Package github reads issue data through the authenticated GitHub CLI.
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/abdo-taha/cypher/internal/issue"
+)
+
+type Client struct {
+	repository string
+	get        func(context.Context, string) ([]byte, error)
+}
+
+var repositoryName = regexp.MustCompile("^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$")
+
+func NewClient(repository string) (*Client, error) {
+	if !repositoryName.MatchString(repository) || strings.HasSuffix(repository, "/.") || strings.HasSuffix(repository, "/..") {
+		return nil, errors.New("expected a GitHub repository in owner/name format")
+	}
+	return &Client{repository: repository, get: getPages}, nil
+}
+
+func getPages(ctx context.Context, path string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "--method", "GET", "--paginate", path)
+	data, err := cmd.Output()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return data, err
+}
+
+// gh api --paginate may emit one JSON array per page.
+func decodePages[T any](data []byte) ([]T, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	var rows []T
+	for {
+		var page []T
+		err := decoder.Decode(&page)
+		if err == io.EOF && rows != nil {
+			return rows, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("decode GitHub page: %w", err)
+		}
+		if page == nil {
+			return nil, errors.New("expected a GitHub array")
+		}
+		if rows == nil {
+			rows = page
+		} else {
+			rows = append(rows, page...)
+		}
+	}
+}
+
+type label struct{ Name string }
+type issueResponse struct {
+	Number      int
+	State       string
+	PullRequest *struct{} `json:"pull_request"`
+	Labels      []label
+}
+
+// OpenIssues returns matching issues without history. Load LabelHistory
+// separately so a failed history request affects only one issue.
+func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, error) {
+	if name == "" {
+		return nil, errors.New("label is required")
+	}
+	path := "repos/" + c.repository + "/issues?state=open&per_page=100&labels=" + url.QueryEscape(name)
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, fmt.Errorf("list issues: %w", err)
+	}
+	rows, err := decodePages[issueResponse](data)
+	if err != nil {
+		return nil, err
+	}
+	var result []issue.Issue
+	for _, row := range rows {
+		if row.PullRequest != nil || row.State != "open" || row.Number <= 0 {
+			continue
+		}
+		i := issue.Issue{Number: row.Number, Open: true}
+		for _, l := range row.Labels {
+			i.Labels = append(i.Labels, l.Name)
+		}
+		if i.HasLabel(name) {
+			result = append(result, i)
+		}
+	}
+	return result, nil
+}
+
+type eventResponse struct {
+	ID        int64
+	Event     string
+	Label     label
+	Actor     struct{ ID int64 }
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, error) {
+	if number <= 0 {
+		return issue.History{}, errors.New("issue number must be positive")
+	}
+	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return issue.History{}, fmt.Errorf("read issue #%d events: %w", number, err)
+	}
+	rows, err := decodePages[eventResponse](data)
+	if err != nil {
+		return issue.History{}, err
+	}
+	var history issue.History
+	for _, row := range rows {
+		switch row.Event {
+		case "":
+			return issue.History{}, errors.New("missing GitHub event type")
+		case "labeled", "unlabeled":
+			history.Events = append(history.Events, issue.LabelEvent{
+				ID: row.ID, ActorID: row.Actor.ID, Label: row.Label.Name, Action: row.Event, CreatedAt: row.CreatedAt,
+			})
+		}
+	}
+	history.Complete = true
+	return history, nil
+}
