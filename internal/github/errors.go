@@ -6,27 +6,20 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
-)
 
-var (
-	ErrCLINotFound            = errors.New("GitHub CLI (gh) is missing from PATH")
-	ErrAuthenticationRequired = errors.New("GitHub authentication failed")
-	ErrForbidden              = errors.New("GitHub denied the request")
-	ErrNotFoundOrInaccessible = errors.New("not found or inaccessible")
-	ErrRateLimited            = errors.New("GitHub rate limit reached")
-	ErrServiceUnavailable     = errors.New("GitHub service unavailable")
-	ErrRequestFailed          = errors.New("GitHub request failed")
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 )
 
 // commandError uses documented exit codes before consulting CLI diagnostics.
 // Never propagate raw output, which may contain private data.
 func commandError(err error) error {
 	if errors.Is(err, exec.ErrNotFound) {
-		return ErrCLINotFound
+		return apperr.New(apperrcodes.DependencyMissing, "GitHub CLI (gh) is missing from PATH")
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) {
-		return fmt.Errorf("%w: could not start gh", ErrRequestFailed)
+		return apperr.New(apperrcodes.RequestFailed, "could not start gh")
 	}
 	switch exit.ExitCode() {
 	case 2:
@@ -45,7 +38,7 @@ var statusLine = regexp.MustCompile(`(?m)^gh: (?:HTTP ([45][0-9]{2})|.*\(HTTP ([
 func classifyFailure(stderr string) error {
 	match := statusLine.FindStringSubmatch(stderr)
 	if match == nil {
-		return fmt.Errorf("%w: check connectivity and gh auth status", ErrRequestFailed)
+		return apperr.New(apperrcodes.RequestFailed, "GitHub request failed, check connectivity and gh auth status")
 	}
 	// The two formats capture the status in different groups.
 	status := match[1]
@@ -60,18 +53,17 @@ func httpError(status string) error {
 	case "401":
 		return authenticationError()
 	case "403":
-		return fmt.Errorf("%w (HTTP 403), check permissions and rate limits", ErrForbidden)
+		return apperr.New(apperrcodes.AccessDenied, "GitHub denied the request (HTTP 403), check permissions and rate limits")
 	case "404":
-		return fmt.Errorf("%w (HTTP 404), check owner/name and repository access", ErrNotFoundOrInaccessible)
+		return apperr.New(apperrcodes.ResourceUnavailable, "not found or inaccessible (HTTP 404), check owner/name and repository access")
 	case "429":
-		return fmt.Errorf("%w (HTTP 429), retry later", ErrRateLimited)
+		return apperr.New(apperrcodes.RateLimited, "GitHub rate limit reached (HTTP 429), retry later")
 	}
 	if status[0] == '5' {
-		return fmt.Errorf("%w (HTTP %s)", ErrServiceUnavailable, status)
+		return apperr.New(apperrcodes.ServiceUnavailable, fmt.Sprintf("GitHub service unavailable (HTTP %s)", status))
 	}
-	return fmt.Errorf("%w (HTTP %s)", ErrRequestFailed, status)
+	return apperr.New(apperrcodes.RequestFailed, fmt.Sprintf("GitHub request failed (HTTP %s)", status))
 }
-
 func authenticationError() error {
-	return fmt.Errorf("%w, run gh auth login --hostname github.com", ErrAuthenticationRequired)
+	return apperr.New(apperrcodes.AuthenticationRequired, "GitHub authentication failed, run gh auth login --hostname github.com")
 }
