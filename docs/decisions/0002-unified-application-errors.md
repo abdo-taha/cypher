@@ -16,4 +16,4 @@ Use stable string values for [codes](../../internal/apperr/apperrcodes/codes.go)
 
 Callers can use `errors.As` to find an application error through wrapped operation context. Changing a message leaves the error code intact. Changing a published code requires a compatibility review.
 
-Only rate limiting and service unavailability default to retryable. Unknown codes default to false. A 403 alone cannot establish rate limiting, so the GitHub adapter reports access denied and explains both possibilities. No error triggers a retry by itself.
+A 403 alone cannot establish rate limiting, so the GitHub adapter reports access denied and explains both possibilities.

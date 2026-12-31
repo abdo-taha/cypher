@@ -18,9 +18,6 @@ func TestWrappedError(t *testing.T) {
 	if !errors.As(err, &appErr) || appErr.Code != apperrcodes.RateLimited || !errors.Is(err, cause) {
 		t.Fatal("lost code or cause")
 	}
-	if !appErr.Retryable() {
-		t.Fatal("wrapped rate limit should permit retry")
-	}
 	if got := err.Error(); got != "read issues: [RATE_LIMITED] try later" {
 		t.Fatal(got)
 	}

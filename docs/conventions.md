@@ -65,7 +65,7 @@ For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue 
 
 Translate provider failures to [application errors](../internal/apperr/error.go) with a stable, provider-independent code and a safe message. Use `%w` to add operation context. Inspect the code through `errors.As` and use `errors.Is` for cancellation, deadlines and safe underlying causes.
 
-Use typed constants from `apperrcodes`, for example `apperr.New(apperrcodes.InvalidConfiguration, "label is required")`. Keep retry defaults in [apperrcodes.Code.Retryable](../internal/apperr/apperrcodes/codes.go). After extracting an application error with `errors.As`, call `appErr.Retryable()` to read its default. The caller decides whether an operation is safe to repeat and owns limits and timing. See [ADR-0002](decisions/0002-unified-application-errors.md).
+Use typed constants from `apperrcodes`, for example `apperr.New(apperrcodes.InvalidConfiguration, "label is required")`. See [ADR-0002](decisions/0002-unified-application-errors.md).
 
 Preserve context cancellation and deadlines. Prefer documented process exit codes or structured response fields. When a CLI only exposes an HTTP status through diagnostics, isolate that parsing in the adapter and provide a safe fallback. Keep raw output and credentials out of returned errors.
 
