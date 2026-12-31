@@ -7,6 +7,7 @@ import (
 )
 
 type Issue struct {
+	Number      int
 	Open        bool
 	PullRequest bool
 	Labels      []string
