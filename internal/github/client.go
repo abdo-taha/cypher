@@ -117,6 +117,16 @@ type eventResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+func (e eventResponse) toLabelEvent() issue.LabelEvent {
+	return issue.LabelEvent{
+		ID:        e.ID,
+		ActorID:   e.Actor.ID,
+		Label:     e.Label.Name,
+		Action:    e.Event,
+		CreatedAt: e.CreatedAt,
+	}
+}
+
 func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, error) {
 	if number <= 0 {
 		return issue.History{}, errors.New("issue number must be positive")
@@ -136,9 +146,7 @@ func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, e
 		case "":
 			return issue.History{}, errors.New("missing GitHub event type")
 		case "labeled", "unlabeled":
-			history.Events = append(history.Events, issue.LabelEvent{
-				ID: row.ID, ActorID: row.Actor.ID, Label: row.Label.Name, Action: row.Event, CreatedAt: row.CreatedAt,
-			})
+			history.Events = append(history.Events, row.toLabelEvent())
 		}
 	}
 	history.Complete = true
