@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/issue"
 )
 
@@ -32,7 +32,7 @@ func isValidRepository(repository string) bool {
 
 func NewClient(repository string) (*Client, error) {
 	if !isValidRepository(repository) {
-		return nil, errors.New("expected a GitHub repository in owner/name format")
+		return nil, apperr.New(apperr.InvalidConfiguration, "expected a GitHub repository in owner/name format")
 	}
 	return &Client{repository: repository, get: fetchAllPages}, nil
 }
@@ -65,10 +65,10 @@ func decodePages[T any](data []byte) ([]T, error) {
 			return rows, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("decode GitHub page: %w", err)
+			return nil, apperr.New(apperr.InvalidResponse, "invalid GitHub page")
 		}
 		if page == nil {
-			return nil, errors.New("expected a GitHub array")
+			return nil, apperr.New(apperr.InvalidResponse, "expected a GitHub array")
 		}
 		if rows == nil {
 			rows = page
@@ -90,7 +90,7 @@ type issueResponse struct {
 // separately so a failed history request affects only one issue.
 func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, error) {
 	if name == "" {
-		return nil, errors.New("label is required")
+		return nil, apperr.New(apperr.InvalidConfiguration, "label is required")
 	}
 	path := "repos/" + c.repository + "/issues?state=open&per_page=100&labels=" + url.QueryEscape(name)
 	data, err := c.get(ctx, path)
@@ -137,7 +137,7 @@ func (e eventResponse) toLabelEvent() issue.LabelEvent {
 
 func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, error) {
 	if number <= 0 {
-		return issue.History{}, errors.New("issue number must be positive")
+		return issue.History{}, apperr.New(apperr.InvalidConfiguration, "issue number must be positive")
 	}
 	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
 	data, err := c.get(ctx, path)
@@ -152,7 +152,7 @@ func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, e
 	for _, row := range rows {
 		switch row.Event {
 		case "":
-			return issue.History{}, errors.New("missing GitHub event type")
+			return issue.History{}, apperr.New(apperr.InvalidResponse, "missing GitHub event type")
 		case "labeled", "unlabeled":
 			history.Events = append(history.Events, row.toLabelEvent())
 		}

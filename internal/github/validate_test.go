@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/watcher"
 )
 
@@ -19,7 +20,7 @@ func TestValidateMissingCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	var validator watcher.SourceValidator = client
-	if err := validator.Validate(context.Background()); !errors.Is(err, ErrCLINotFound) {
+	if err := validator.Validate(context.Background()); !hasCode(err, apperr.DependencyMissing) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -67,11 +68,11 @@ esac
 		{"invalid credentials", "gh: Bad credentials (HTTP 401)", repo, "[]", "authentication failed", 1},
 		{"missing identity", "{}", repo, "[]", "authenticated user", 1},
 		{"offline", "offline", repo, "[]", "connectivity", 1},
-		{"hidden repository", user, "gh: HTTP 404", "[]", "org/project: not found or inaccessible", 2},
+		{"hidden repository", user, "gh: HTTP 404", "[]", "not found or inaccessible", 2},
 		{"redirect", user, `{"full_name":"other/project","has_issues":true}`, "[]", "different repository", 2},
 		{"missing metadata", user, "{}", "[]", "incomplete", 2},
 		{"disabled", user, `{"full_name":"org/project","has_issues":false}`, "[]", "disabled", 2},
-		{"denied", user, repo, "gh: Forbidden (HTTP 403)", "issue read access for org/project: GitHub denied", 3},
+		{"denied", user, repo, "gh: Forbidden (HTTP 403)", "GitHub denied", 3},
 		{"rate limit", user, repo, "gh: HTTP 429", "rate limit", 3},
 		{"server failure", user, repo, "gh: HTTP 503", "HTTP 503", 3},
 		{"malformed", user, repo, "{", "invalid GitHub response", 3},

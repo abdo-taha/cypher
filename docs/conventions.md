@@ -63,7 +63,9 @@ For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue 
 
 ## Classify external errors at the integration boundary
 
-Give failures that require different caller actions distinct sentinel or typed errors. Wrap them with `%w` to add operation context. Callers should use `errors.Is` or `errors.As` for decisions and reserve message text for people. The caller owns retry timing.
+Translate provider failures to [application errors](../internal/apperr/error.go) with a stable, provider-independent code and a safe message. Use `%w` to add operation context. Inspect the code through `errors.As` and use `errors.Is` for cancellation, deadlines and safe underlying causes.
+
+Keep retry defaults in [Code.Retryable](../internal/apperr/codes.go). The caller decides whether an operation is safe to repeat and owns limits and timing. See [ADR-0002](decisions/0002-unified-application-errors.md).
 
 Preserve context cancellation and deadlines. Prefer documented process exit codes or structured response fields. When a CLI only exposes an HTTP status through diagnostics, isolate that parsing in the adapter and provide a safe fallback. Keep raw output and credentials out of returned errors.
 
