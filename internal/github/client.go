@@ -34,10 +34,10 @@ func NewClient(repository string) (*Client, error) {
 	if !isValidRepository(repository) {
 		return nil, errors.New("expected a GitHub repository in owner/name format")
 	}
-	return &Client{repository: repository, get: getPages}, nil
+	return &Client{repository: repository, get: fetchAllPages}, nil
 }
 
-func getPages(ctx context.Context, path string) ([]byte, error) {
+func fetchAllPages(ctx context.Context, path string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "--method", "GET", "--paginate", path)
 	data, err := cmd.Output()
 	if ctx.Err() != nil {
