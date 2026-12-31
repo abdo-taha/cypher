@@ -32,7 +32,10 @@ func (s *fakeSource) LabelHistory(ctx context.Context, number int) (issue.Histor
 }
 
 func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
-	policy := planning.NewPolicy("ready", []int64{42})
+	policy, err := planning.NewPolicy("ready", []int64{42})
+	if err != nil {
+		t.Fatal(err)
+	}
 	approved := issue.LabelEvent{ID: 100, ActorID: 42, Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
 	untrusted := approved
 	untrusted.ActorID = 99
@@ -61,7 +64,10 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 			}
 		},
 	}
-	w := New(source, policy)
+	w, err := New(source, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
 	result := w.Scan(context.Background())
 	if !errors.Is(result.Err, historyErr) || !strings.Contains(result.Err.Error(), "#1") {
 		t.Fatalf("lost issue failure: %v", result.Err)
@@ -86,7 +92,7 @@ func TestScanStopsOnCancellation(t *testing.T) {
 			return issue.History{}, ctx.Err()
 		},
 	}
-	w := New(s, planning.Policy{})
+	w := testWatcher(t, s)
 	for n := 0; n < 2; n++ {
 		if result := w.Scan(ctx); !errors.Is(result.Err, context.Canceled) || len(result.Candidates) != 0 {
 			t.Fatalf("got %+v", result)

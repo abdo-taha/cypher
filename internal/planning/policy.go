@@ -3,7 +3,10 @@ package planning
 
 import (
 	"slices"
+	"strings"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/issue"
 )
 
@@ -14,8 +17,19 @@ type Policy struct {
 }
 
 // NewPolicy copies the trusted IDs so later changes to the input cannot change authorization.
-func NewPolicy(label string, trustedLabelerIDs []int64) Policy {
-	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}
+func NewPolicy(label string, trustedLabelerIDs []int64) (Policy, error) {
+	if strings.TrimSpace(label) == "" {
+		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "planning label is required")
+	}
+	if len(trustedLabelerIDs) == 0 {
+		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "at least one trusted labeler is required")
+	}
+	for _, id := range trustedLabelerIDs {
+		if id <= 0 {
+			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs must be positive")
+		}
+	}
+	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
 }
 
 func (p Policy) Label() string { return p.label }

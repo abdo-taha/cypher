@@ -2,7 +2,7 @@ package watcher
 
 import (
 	"context"
-	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -15,8 +15,27 @@ type Watcher struct {
 	policy planning.Policy
 }
 
-func New(source Source, policy planning.Policy) *Watcher {
-	return &Watcher{source: source, policy: policy}
+func New(source Source, policy planning.Policy) (*Watcher, error) {
+	if missingSource(source) {
+		return nil, apperr.New(apperrcodes.InvalidConfiguration, "issue source is required")
+	}
+	if policy.Label() == "" {
+		return nil, apperr.New(apperrcodes.InvalidConfiguration, "planning policy is required")
+	}
+	return &Watcher{source: source, policy: policy}, nil
+}
+
+// A Source interface can hold a typed nil, such as a nil *github.Client.
+func missingSource(source Source) bool {
+	value := reflect.ValueOf(source)
+	switch value.Kind() {
+	case reflect.Invalid:
+		return true
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
+		return value.IsNil()
+	default:
+		return false
+	}
 }
 
 // Watch validates the source once, then sends one result per scan starting
@@ -29,7 +48,7 @@ func (w *Watcher) Watch(ctx context.Context, interval time.Duration) (<-chan Sca
 		return nil, err
 	}
 	if err := w.source.Validate(ctx); err != nil {
-		return nil, fmt.Errorf("validate issue source: %w", err)
+		return nil, apperr.Wrap(err, "validate issue source")
 	}
 
 	results := make(chan ScanResult)

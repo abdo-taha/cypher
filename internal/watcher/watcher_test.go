@@ -15,7 +15,7 @@ import (
 func TestWatchStartup(t *testing.T) {
 	denied := apperr.New(apperrcodes.AccessDenied, "access denied")
 	s := &fakeSource{validationErr: denied}
-	w := New(s, planning.Policy{})
+	w := testWatcher(t, s)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	for _, interval := range []time.Duration{0, -time.Second} {
@@ -49,7 +49,7 @@ func TestWatchContinuesAfterListFailure(t *testing.T) {
 		}
 		return nil, nil
 	}}
-	results, err := New(s, planning.Policy{}).Watch(ctx, time.Millisecond)
+	results, err := testWatcher(t, s).Watch(ctx, time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,11 +76,12 @@ func TestWatchStartsImmediatelyAndStopsWithSlowReader(t *testing.T) {
 		close(started)
 		return nil, nil
 	}}
+	w := testWatcher(t, s)
 	results := make(chan ScanResult)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		New(s, planning.Policy{}).poll(ctx, time.Hour, results)
+		w.poll(ctx, time.Hour, results)
 	}()
 	select {
 	case <-started:
@@ -104,7 +105,7 @@ func TestWatchCancellationDuringScan(t *testing.T) {
 		cancel()
 		return nil, nil
 	}}
-	results, err := New(s, planning.Policy{}).Watch(ctx, time.Hour)
+	results, err := testWatcher(t, s).Watch(ctx, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,5 +145,50 @@ func waitForClose(t *testing.T, results <-chan ScanResult) {
 		case <-timeout:
 			t.Fatal("watcher did not close the channel")
 		}
+	}
+}
+
+func testWatcher(t *testing.T, source Source) *Watcher {
+	t.Helper()
+	policy, err := planning.NewPolicy("ready", []int64{42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := New(source, policy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func TestNewRejectsInvalidDependencies(t *testing.T) {
+	policy, err := planning.NewPolicy("ready", []int64{42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name   string
+		source Source
+		policy planning.Policy
+	}{
+		{"missing source", nil, policy},
+		{"typed nil source", (*fakeSource)(nil), policy},
+		{"zero policy", &fakeSource{}, planning.Policy{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, err := New(tt.source, tt.policy)
+			var failure *apperr.Error
+			if w != nil || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
+				t.Fatalf("got watcher %v, error %v", w, err)
+			}
+		})
+	}
+}
+
+func TestNewAcceptsValueSourceWithoutIO(t *testing.T) {
+	source := &fakeSource{}
+	testWatcher(t, struct{ Source }{source})
+	if source.validations != 0 {
+		t.Fatal("constructor validated the remote source before Watch")
 	}
 }

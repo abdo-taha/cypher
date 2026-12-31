@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/issue"
 )
 
@@ -29,7 +30,7 @@ func (w *Watcher) Scan(ctx context.Context) ScanResult {
 	}
 	issues, err := w.source.OpenIssues(ctx, w.policy.Label())
 	if err != nil {
-		return ScanResult{Err: fmt.Errorf("scan issues: %w", err)}
+		return ScanResult{Err: apperr.Wrap(err, "scan issues")}
 	}
 
 	var candidates []Candidate
@@ -40,7 +41,7 @@ func (w *Watcher) Scan(ctx context.Context) ScanResult {
 		}
 		history, err := w.source.LabelHistory(ctx, current.Number)
 		if err != nil {
-			failures = append(failures, fmt.Errorf("issue #%d: %w", current.Number, err))
+			failures = append(failures, apperr.Wrap(err, fmt.Sprintf("issue #%d", current.Number)))
 			continue
 		}
 		current.History = history

@@ -40,7 +40,10 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 	}
 	ctx := context.Background()
 	var source watcher.IssueSource = c
-	policy := planning.NewPolicy("agent-ready", []int64{42})
+	policy, err := planning.NewPolicy("agent-ready", []int64{42})
+	if err != nil {
+		t.Fatal(err)
+	}
 	issues, err := source.OpenIssues(ctx, policy.Label())
 	if err != nil || len(issues) != 2 || issues[0].Number != 4 || issues[1].Number != 5 {
 		t.Fatalf("issues=%v err=%v", issues, err)
