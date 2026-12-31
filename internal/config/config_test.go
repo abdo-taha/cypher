@@ -35,6 +35,26 @@ func TestDecodeDefaultsAndTrust(t *testing.T) {
 	}
 }
 
+func TestDecodePreservesQuotedLabelAndLargeID(t *testing.T) {
+	const data = `repository: org/project
+label: "123"
+trusted_labeler_ids: [9007199254740993]
+poll_seconds: 5
+`
+	cfg, err := Decode(strings.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Policy.Label() != "123" || cfg.PollInterval != 5*time.Second || cfg.PlannerTimeout != 10*time.Minute {
+		t.Fatalf("unexpected settings: %+v", cfg)
+	}
+	event := issue.LabelEvent{ID: 1, ActorID: 9007199254740993, Action: "labeled", Label: "123", CreatedAt: time.Unix(42, 0)}
+	i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
+	if _, ok := cfg.Policy.Evaluate(i); !ok {
+		t.Fatal("trusted ID lost precision")
+	}
+}
+
 func TestLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cypher.yaml")
 	_, err := Load(path)
@@ -79,6 +99,8 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"no owner", strings.ReplaceAll(minimal, "org/", "")},
 		{"blank label", strings.ReplaceAll(minimal, "agent-ready", "' '")},
 		{"non-string label", strings.ReplaceAll(minimal, "agent-ready", "123")},
+		{"boolean label", strings.ReplaceAll(minimal, "agent-ready", "true")},
+		{"quoted timeout", minimal + "planner_timeout_minutes: '5'"},
 		{"duplicate key", minimal + "label: secret"},
 		{"unknown key", minimal + "secret: value"},
 		{"no trusted IDs", strings.ReplaceAll(minimal, "[42, 73]", "[]")},

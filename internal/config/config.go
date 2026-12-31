@@ -38,14 +38,12 @@ func Load(path string) (Config, error) {
 	return cfg, apperr.Wrap(err, "load "+path)
 }
 
-// YAML tags map the fields. Nodes preserve the original types and spelling
-// until validation, so a fractional ID cannot silently become an integer.
 type settings struct {
-	Repository            yaml.Node `yaml:"repository"`
-	Label                 yaml.Node `yaml:"label"`
-	TrustedLabelerIDs     yaml.Node `yaml:"trusted_labeler_ids"`
-	PollSeconds           yaml.Node `yaml:"poll_seconds"`
-	PlannerTimeoutMinutes yaml.Node `yaml:"planner_timeout_minutes"`
+	Repository            yamlString    `yaml:"repository"`
+	Label                 yamlString    `yaml:"label"`
+	TrustedLabelerIDs     []*decimalInt `yaml:"trusted_labeler_ids"`
+	PollSeconds           *decimalInt   `yaml:"poll_seconds"`
+	PlannerTimeoutMinutes *decimalInt   `yaml:"planner_timeout_minutes"`
 }
 
 // Decode reads a single configuration document. Parser diagnostics may
@@ -53,8 +51,14 @@ type settings struct {
 func Decode(r io.Reader) (Config, error) {
 	decoder := yaml.NewDecoder(r)
 	decoder.KnownFields(true)
-	var raw settings
+	// Omitted fields retain defaults. Explicit nulls clear the pointers.
+	pollSeconds, timeoutMinutes := decimalInt(60), decimalInt(10)
+	raw := settings{PollSeconds: &pollSeconds, PlannerTimeoutMinutes: &timeoutMinutes}
 	if err := decoder.Decode(&raw); err != nil {
+		var failure *apperr.Error
+		if errors.As(err, &failure) {
+			return Config{}, failure
+		}
 		return Config{}, invalid("invalid YAML configuration, check syntax and unknown or duplicate fields")
 	}
 	if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
@@ -64,10 +68,7 @@ func Decode(r io.Reader) (Config, error) {
 }
 
 func (s *settings) validate() (Config, error) {
-	repository, err := parseString(&s.Repository, "repository")
-	if err != nil {
-		return Config{}, err
-	}
+	repository := string(s.Repository)
 	if err := github.ValidateRepository(repository); err != nil {
 		return Config{}, err
 	}
@@ -76,11 +77,11 @@ func (s *settings) validate() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	interval, err := parseDuration(&s.PollSeconds, "poll_seconds", time.Second, time.Minute)
+	interval, err := s.PollSeconds.duration("poll_seconds", time.Second)
 	if err != nil {
 		return Config{}, err
 	}
-	timeout, err := parseDuration(&s.PlannerTimeoutMinutes, "planner_timeout_minutes", time.Minute, 10*time.Minute)
+	timeout, err := s.PlannerTimeoutMinutes.duration("planner_timeout_minutes", time.Minute)
 	if err != nil {
 		return Config{}, err
 	}
@@ -94,59 +95,47 @@ func (s *settings) validate() (Config, error) {
 }
 
 func (s *settings) planningPolicy() (planning.Policy, error) {
-	label, err := parseString(&s.Label, "label")
-	if err != nil {
-		return planning.Policy{}, err
-	}
-	ids, err := parseIDs(&s.TrustedLabelerIDs)
-	if err != nil {
-		return planning.Policy{}, err
-	}
-	return planning.NewPolicy(label, ids)
-}
-
-func parseString(node *yaml.Node, field string) (string, error) {
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" {
-		return "", invalid(field + " must be a string")
-	}
-	return node.Value, nil
-}
-
-func parseIDs(node *yaml.Node) ([]int64, error) {
-	if node.Kind != yaml.SequenceNode || node.Tag != "!!seq" {
-		return nil, invalid("trusted_labeler_ids must be a list")
-	}
-	ids := make([]int64, 0, len(node.Content))
-	for _, item := range node.Content {
-		id, err := positiveInteger(item, "trusted_labeler_ids")
-		if err != nil {
-			return nil, err
+	ids := make([]int64, len(s.TrustedLabelerIDs))
+	for i, id := range s.TrustedLabelerIDs {
+		if id == nil {
+			return planning.Policy{}, invalid("trusted_labeler_ids cannot contain null")
 		}
-		ids = append(ids, id)
+		ids[i] = int64(*id)
 	}
-	return ids, nil
+	return planning.NewPolicy(string(s.Label), ids)
 }
 
-func parseDuration(node *yaml.Node, field string, unit, fallback time.Duration) (time.Duration, error) {
-	if node.IsZero() {
-		return fallback, nil
+// yamlString prevents YAML from silently converting numbers or booleans to text.
+type yamlString string
+
+func (s *yamlString) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" {
+		return invalid("repository and label must be strings")
 	}
-	count, err := positiveInteger(node, field)
-	if err != nil {
-		return 0, err
+	*s = yamlString(node.Value)
+	return nil
+}
+
+// decimalInt rejects fractional and octal input before YAML can change its value.
+type decimalInt int64
+
+func (d *decimalInt) UnmarshalYAML(node *yaml.Node) error {
+	n, err := strconv.ParseInt(node.Value, 10, 64)
+	if node.Kind != yaml.ScalarNode || node.Tag != "!!int" || err != nil || strconv.FormatInt(n, 10) != node.Value {
+		return invalid("IDs and time settings require decimal integers")
 	}
-	if count > math.MaxInt64/int64(unit) {
+	*d = decimalInt(n)
+	return nil
+}
+
+func (d *decimalInt) duration(field string, unit time.Duration) (time.Duration, error) {
+	if d == nil || *d <= 0 {
+		return 0, invalid(field + " must be positive")
+	}
+	if int64(*d) > math.MaxInt64/int64(unit) {
 		return 0, invalid(field + " exceeds the duration limit")
 	}
-	return time.Duration(count) * unit, nil
-}
-
-func positiveInteger(node *yaml.Node, field string) (int64, error) {
-	n, err := strconv.ParseInt(node.Value, 10, 64)
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!int" || err != nil || n <= 0 || strconv.FormatInt(n, 10) != node.Value {
-		return 0, invalid(field + " requires positive decimal integers")
-	}
-	return n, nil
+	return time.Duration(*d) * unit, nil
 }
 
 func invalid(message string) error { return apperr.New(apperrcodes.InvalidConfiguration, message) }

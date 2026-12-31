@@ -85,4 +85,4 @@ Test representative output formats, unknown failures and conflicting signals. Ve
 
 ## Validate configuration after decoding
 
-Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. When conversion could lose information, preserve the input until validation. For example, the [configuration loader](../internal/config/config.go) uses YAML nodes to distinguish missing fields from explicit nulls and to reject fractional account IDs before integer conversion.
+Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. Use native field types when decoding preserves the input. Where the decoder could silently change a value, use a narrow custom type. For example, the [configuration loader](../internal/config/config.go) uses `decimalInt` to reject fractional account IDs during decoding. The planning policy then checks that every ID is positive.
