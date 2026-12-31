@@ -1,4 +1,5 @@
-package apperr
+// Package apperrcodes defines application error codes and their retry defaults.
+package apperrcodes
 
 // Code is a stable, provider-independent identifier for a failure.
 type Code string

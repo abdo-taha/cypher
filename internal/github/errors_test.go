@@ -11,22 +11,23 @@ import (
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 )
 
 func TestClassifyFailure(t *testing.T) {
 	tests := []struct {
 		name, stderr string
-		want         apperr.Code
+		want         apperrcodes.Code
 	}{
-		{"credentials", "gh: Bad credentials (HTTP 401)", apperr.AuthenticationRequired},
-		{"permissions or rate limit", "gh: HTTP 403", apperr.AccessDenied},
-		{"hidden or missing", "gh: Not Found (HTTP 404)\nCheck your permissions.", apperr.ResourceUnavailable},
-		{"plain status", "gh: HTTP 404\r\n", apperr.ResourceUnavailable},
-		{"rate limit", "gh: Too Many Requests (HTTP 429)", apperr.RateLimited},
-		{"server failure", "gh: HTTP 503", apperr.ServiceUnavailable},
-		{"other client failure", "gh: HTTP 422", apperr.RequestFailed},
-		{"connection failure", "error connecting to api.github.com", apperr.RequestFailed},
-		{"incidental text", "warning: try gh auth login (HTTP 401)", apperr.RequestFailed},
+		{"credentials", "gh: Bad credentials (HTTP 401)", apperrcodes.AuthenticationRequired},
+		{"permissions or rate limit", "gh: HTTP 403", apperrcodes.AccessDenied},
+		{"hidden or missing", "gh: Not Found (HTTP 404)\nCheck your permissions.", apperrcodes.ResourceUnavailable},
+		{"plain status", "gh: HTTP 404\r\n", apperrcodes.ResourceUnavailable},
+		{"rate limit", "gh: Too Many Requests (HTTP 429)", apperrcodes.RateLimited},
+		{"server failure", "gh: HTTP 503", apperrcodes.ServiceUnavailable},
+		{"other client failure", "gh: HTTP 422", apperrcodes.RequestFailed},
+		{"connection failure", "error connecting to api.github.com", apperrcodes.RequestFailed},
+		{"incidental text", "warning: try gh auth login (HTTP 401)", apperrcodes.RequestFailed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -59,9 +60,9 @@ exit "$STATUS"
 	ctx := context.Background()
 	for _, tc := range []struct {
 		code string
-		want apperr.Code
+		want apperrcodes.Code
 	}{
-		{"1", apperr.RateLimited}, {"4", apperr.AuthenticationRequired},
+		{"1", apperrcodes.RateLimited}, {"4", apperrcodes.AuthenticationRequired},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			t.Setenv("STATUS", tc.code)
@@ -92,13 +93,13 @@ exit "$STATUS"
 	}
 }
 
-func hasCode(err error, want apperr.Code) bool {
+func hasCode(err error, want apperrcodes.Code) bool {
 	var appErr *apperr.Error
 	return errors.As(err, &appErr) && appErr.Code == want
 }
 
 func TestClientErrorCodes(t *testing.T) {
-	if _, err := NewClient("missing-owner"); !hasCode(err, apperr.InvalidConfiguration) {
+	if _, err := NewClient("missing-owner"); !hasCode(err, apperrcodes.InvalidConfiguration) {
 		t.Fatalf("invalid repository: %v", err)
 	}
 	c := Client{get: func(context.Context, string) ([]byte, error) { return []byte("secret"), nil }}
@@ -106,7 +107,7 @@ func TestClientErrorCodes(t *testing.T) {
 	_, listErr := c.OpenIssues(ctx, "ready")
 	_, historyErr := c.LabelHistory(ctx, 1)
 	for _, err := range []error{listErr, historyErr} {
-		if !hasCode(err, apperr.InvalidResponse) || strings.Contains(err.Error(), "secret") {
+		if !hasCode(err, apperrcodes.InvalidResponse) || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("invalid response: %v", err)
 		}
 	}

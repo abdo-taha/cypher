@@ -10,7 +10,7 @@ The watcher needs to handle the same failure across providers. Checking GitHub-s
 
 Use [apperr.Error](../../internal/apperr/error.go) at integration boundaries. Its code identifies the failure across providers. Its message gives people context. Only attach a cause when exposing it through Go's error chain is safe. Preserve context cancellation and deadlines as standard Go errors.
 
-Use stable string values for [codes](../../internal/apperr/codes.go). Reuse a code when callers should take the same action. Add a new code when an existing one would lead to a wrong decision.
+Use stable string values for [codes](../../internal/apperr/apperrcodes/codes.go). Reuse a code when callers should take the same action. Add a new code when an existing one would lead to a wrong decision.
 
 ## Consequences
 

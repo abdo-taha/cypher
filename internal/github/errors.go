@@ -8,17 +8,18 @@ import (
 	"regexp"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 )
 
 // commandError uses documented exit codes before consulting CLI diagnostics.
 // Never propagate raw output, which may contain private data.
 func commandError(err error) error {
 	if errors.Is(err, exec.ErrNotFound) {
-		return apperr.New(apperr.DependencyMissing, "GitHub CLI (gh) is missing from PATH")
+		return apperr.New(apperrcodes.DependencyMissing, "GitHub CLI (gh) is missing from PATH")
 	}
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) {
-		return apperr.New(apperr.RequestFailed, "could not start gh")
+		return apperr.New(apperrcodes.RequestFailed, "could not start gh")
 	}
 	switch exit.ExitCode() {
 	case 2:
@@ -37,7 +38,7 @@ var statusLine = regexp.MustCompile(`(?m)^gh: (?:HTTP ([45][0-9]{2})|.*\(HTTP ([
 func classifyFailure(stderr string) error {
 	match := statusLine.FindStringSubmatch(stderr)
 	if match == nil {
-		return apperr.New(apperr.RequestFailed, "GitHub request failed, check connectivity and gh auth status")
+		return apperr.New(apperrcodes.RequestFailed, "GitHub request failed, check connectivity and gh auth status")
 	}
 	// The two formats capture the status in different groups.
 	status := match[1]
@@ -52,17 +53,17 @@ func httpError(status string) error {
 	case "401":
 		return authenticationError()
 	case "403":
-		return apperr.New(apperr.AccessDenied, "GitHub denied the request (HTTP 403), check permissions and rate limits")
+		return apperr.New(apperrcodes.AccessDenied, "GitHub denied the request (HTTP 403), check permissions and rate limits")
 	case "404":
-		return apperr.New(apperr.ResourceUnavailable, "not found or inaccessible (HTTP 404), check owner/name and repository access")
+		return apperr.New(apperrcodes.ResourceUnavailable, "not found or inaccessible (HTTP 404), check owner/name and repository access")
 	case "429":
-		return apperr.New(apperr.RateLimited, "GitHub rate limit reached (HTTP 429), retry later")
+		return apperr.New(apperrcodes.RateLimited, "GitHub rate limit reached (HTTP 429), retry later")
 	}
 	if status[0] == '5' {
-		return apperr.New(apperr.ServiceUnavailable, fmt.Sprintf("GitHub service unavailable (HTTP %s)", status))
+		return apperr.New(apperrcodes.ServiceUnavailable, fmt.Sprintf("GitHub service unavailable (HTTP %s)", status))
 	}
-	return apperr.New(apperr.RequestFailed, fmt.Sprintf("GitHub request failed (HTTP %s)", status))
+	return apperr.New(apperrcodes.RequestFailed, fmt.Sprintf("GitHub request failed (HTTP %s)", status))
 }
 func authenticationError() error {
-	return apperr.New(apperr.AuthenticationRequired, "GitHub authentication failed, run gh auth login --hostname github.com")
+	return apperr.New(apperrcodes.AuthenticationRequired, "GitHub authentication failed, run gh auth login --hostname github.com")
 }

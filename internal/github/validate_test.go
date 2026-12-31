@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/watcher"
 )
 
@@ -20,7 +20,7 @@ func TestValidateMissingCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	var validator watcher.SourceValidator = client
-	if err := validator.Validate(context.Background()); !hasCode(err, apperr.DependencyMissing) {
+	if err := validator.Validate(context.Background()); !hasCode(err, apperrcodes.DependencyMissing) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }

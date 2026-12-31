@@ -1,16 +1,20 @@
 // Package apperr defines failures shared across Cypher integrations.
 package apperr
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+)
 
 // Error pairs a stable code with a message safe to display to the user.
 type Error struct {
-	Code    Code
+	Code    apperrcodes.Code
 	Message string
 	Cause   error `json:"-"`
 }
 
-func New(code Code, message string) *Error {
+func New(code apperrcodes.Code, message string) *Error {
 	return &Error{Code: code, Message: message}
 }
 

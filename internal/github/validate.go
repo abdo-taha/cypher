@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 )
 
 // Validate verifies the GitHub CLI session and read access to this repository.
@@ -27,7 +28,7 @@ func (c *Client) checkAuthentication(ctx context.Context) error {
 		return fmt.Errorf("check GitHub authentication: %w", err)
 	}
 	if user.Login == "" {
-		return apperr.New(apperr.InvalidResponse, "GitHub did not return an authenticated user")
+		return apperr.New(apperrcodes.InvalidResponse, "GitHub did not return an authenticated user")
 	}
 	return nil
 }
@@ -41,13 +42,13 @@ func (c *Client) checkRepositoryAccess(ctx context.Context) error {
 		return fmt.Errorf("check repository %s: %w", c.repository, err)
 	}
 	if repo.FullName == "" || repo.HasIssues == nil {
-		return apperr.New(apperr.InvalidResponse, fmt.Sprintf("incomplete repository metadata for %s", c.repository))
+		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("incomplete repository metadata for %s", c.repository))
 	}
 	if !strings.EqualFold(repo.FullName, c.repository) {
-		return apperr.New(apperr.InvalidConfiguration, fmt.Sprintf("repository %s resolved to a different repository, check owner/name", c.repository))
+		return apperr.New(apperrcodes.InvalidConfiguration, fmt.Sprintf("repository %s resolved to a different repository, check owner/name", c.repository))
 	}
 	if !*repo.HasIssues {
-		return apperr.New(apperr.InvalidConfiguration, fmt.Sprintf("issues are disabled for %s", c.repository))
+		return apperr.New(apperrcodes.InvalidConfiguration, fmt.Sprintf("issues are disabled for %s", c.repository))
 	}
 	return nil
 }
@@ -58,7 +59,7 @@ func (c *Client) checkIssueAccess(ctx context.Context) error {
 		return fmt.Errorf("check issue read access for %s: %w", c.repository, err)
 	}
 	if issues == nil {
-		return apperr.New(apperr.InvalidResponse, fmt.Sprintf("invalid issue list for %s", c.repository))
+		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("invalid issue list for %s", c.repository))
 	}
 	return nil
 }
@@ -69,7 +70,7 @@ func probe(ctx context.Context, path string, target any) error {
 		return err
 	}
 	if json.Unmarshal(data, target) != nil {
-		return apperr.New(apperr.InvalidResponse, "invalid GitHub response")
+		return apperr.New(apperrcodes.InvalidResponse, "invalid GitHub response")
 	}
 	return nil
 }
