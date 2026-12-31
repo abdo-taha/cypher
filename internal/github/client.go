@@ -70,12 +70,12 @@ func decodePages[T any](data []byte) ([]T, error) {
 	}
 }
 
-type label struct{ Name string }
+type labelResponse struct{ Name string }
 type issueResponse struct {
 	Number      int
 	State       string
 	PullRequest *struct{} `json:"pull_request"`
-	Labels      []label
+	Labels      []labelResponse
 }
 
 // OpenIssues returns matching issues without history. Load LabelHistory
@@ -112,7 +112,7 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 type eventResponse struct {
 	ID        int64
 	Event     string
-	Label     label
+	Label     labelResponse
 	Actor     struct{ ID int64 }
 	CreatedAt time.Time `json:"created_at"`
 }
