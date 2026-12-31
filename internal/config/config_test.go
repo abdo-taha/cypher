@@ -26,11 +26,11 @@ func TestDecodeDefaultsAndTrust(t *testing.T) {
 	if cfg.Repository != "org/my.project" || cfg.Policy.Label() != "agent-ready" || cfg.PollInterval != time.Minute || cfg.PlannerTimeout != 10*time.Minute {
 		t.Fatalf("unexpected settings: %+v", cfg)
 	}
-	for _, actor := range []int64{42, 73, 99} {
+	for _, actor := range []string{"42", "73", "99"} {
 		event := issue.LabelEvent{ID: 1, ActorID: actor, Action: "labeled", Label: "agent-ready", CreatedAt: time.Unix(42, 0)}
 		i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
-		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != 99) {
-			t.Errorf("unexpected eligibility for %d", actor)
+		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != "99") {
+			t.Errorf("unexpected eligibility for %q", actor)
 		}
 	}
 }
@@ -48,10 +48,24 @@ poll_seconds: 5
 	if cfg.Policy.Label() != "123" || cfg.PollInterval != 5*time.Second || cfg.PlannerTimeout != 10*time.Minute {
 		t.Fatalf("unexpected settings: %+v", cfg)
 	}
-	event := issue.LabelEvent{ID: 1, ActorID: 9007199254740993, Action: "labeled", Label: "123", CreatedAt: time.Unix(42, 0)}
+	event := issue.LabelEvent{ID: 1, ActorID: "9007199254740993", Action: "labeled", Label: "123", CreatedAt: time.Unix(42, 0)}
 	i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
 	if _, ok := cfg.Policy.Evaluate(i); !ok {
 		t.Fatal("trusted ID lost precision")
+	}
+}
+
+func TestDecodeScalarConversions(t *testing.T) {
+	for _, label := range []string{"123", "true"} {
+		data := strings.ReplaceAll(minimal, "agent-ready", label)
+		data = strings.ReplaceAll(data, "42", "'42'") + "planner_timeout_minutes: '5'\n"
+		cfg, err := Decode(strings.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Policy.Label() != label || cfg.PlannerTimeout != 5*time.Minute {
+			t.Fatalf("unexpected settings: %+v", cfg)
+		}
 	}
 }
 
@@ -85,7 +99,7 @@ func TestExampleRequiresExplicitTrust(t *testing.T) {
 	}
 	_, err = Decode(strings.NewReader(string(data)))
 	requireInvalid(t, err)
-	if _, err := Decode(strings.NewReader(strings.Replace(string(data), "- 0 #", "- 42 #", 1))); err != nil {
+	if _, err := Decode(strings.NewReader(strings.Replace(string(data), `- "0" #`, `- "42" #`, 1))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -98,16 +112,12 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"missing policy", "repository: org/project"},
 		{"no owner", strings.ReplaceAll(minimal, "org/", "")},
 		{"blank label", strings.ReplaceAll(minimal, "agent-ready", "' '")},
-		{"non-string label", strings.ReplaceAll(minimal, "agent-ready", "123")},
-		{"boolean label", strings.ReplaceAll(minimal, "agent-ready", "true")},
-		{"quoted timeout", minimal + "planner_timeout_minutes: '5'"},
 		{"duplicate key", minimal + "label: secret"},
 		{"unknown key", minimal + "secret: value"},
 		{"no trusted IDs", strings.ReplaceAll(minimal, "[42, 73]", "[]")},
 		{"invalid list", strings.ReplaceAll(minimal, "[42, 73]", "42")},
 		{"missing trusted IDs", "repository: org/project\nlabel: ready"},
 		{"null ID", strings.ReplaceAll(minimal, "73", "null")},
-		{"quoted ID", strings.ReplaceAll(minimal, "42", "'42'")},
 		{"fractional interval", minimal + "poll_seconds: 1.5"},
 		{"explicit null timeout", minimal + "planner_timeout_minutes: null"},
 		{"duplicate ID field", minimal + "trusted_labeler_ids: [99]"},

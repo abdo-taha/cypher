@@ -16,7 +16,7 @@ type Issue struct {
 
 type LabelEvent struct {
 	ID        int64
-	ActorID   int64
+	ActorID   string
 	Label     string
 	Action    string
 	CreatedAt time.Time

@@ -39,11 +39,11 @@ func Load(path string) (Config, error) {
 }
 
 type settings struct {
-	Repository            yamlString    `yaml:"repository"`
-	Label                 yamlString    `yaml:"label"`
-	TrustedLabelerIDs     []*decimalInt `yaml:"trusted_labeler_ids"`
-	PollSeconds           *decimalInt   `yaml:"poll_seconds"`
-	PlannerTimeoutMinutes *decimalInt   `yaml:"planner_timeout_minutes"`
+	Repository            string    `yaml:"repository"`
+	Label                 string    `yaml:"label"`
+	TrustedLabelerIDs     []*string `yaml:"trusted_labeler_ids"`
+	PollSeconds           *string   `yaml:"poll_seconds"`
+	PlannerTimeoutMinutes *string   `yaml:"planner_timeout_minutes"`
 }
 
 // Decode reads a single configuration document. Parser diagnostics may
@@ -52,13 +52,9 @@ func Decode(r io.Reader) (Config, error) {
 	decoder := yaml.NewDecoder(r)
 	decoder.KnownFields(true)
 	// Omitted fields retain defaults. Explicit nulls clear the pointers.
-	pollSeconds, timeoutMinutes := decimalInt(60), decimalInt(10)
+	pollSeconds, timeoutMinutes := "60", "10"
 	raw := settings{PollSeconds: &pollSeconds, PlannerTimeoutMinutes: &timeoutMinutes}
 	if err := decoder.Decode(&raw); err != nil {
-		var failure *apperr.Error
-		if errors.As(err, &failure) {
-			return Config{}, failure
-		}
 		return Config{}, invalid("invalid YAML configuration, check syntax and unknown or duplicate fields")
 	}
 	if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
@@ -68,8 +64,7 @@ func Decode(r io.Reader) (Config, error) {
 }
 
 func (s *settings) validate() (Config, error) {
-	repository := string(s.Repository)
-	if err := github.ValidateRepository(repository); err != nil {
+	if err := github.ValidateRepository(s.Repository); err != nil {
 		return Config{}, err
 	}
 
@@ -77,17 +72,17 @@ func (s *settings) validate() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	interval, err := s.PollSeconds.duration("poll_seconds", time.Second)
+	interval, err := duration(s.PollSeconds, "poll_seconds", time.Second)
 	if err != nil {
 		return Config{}, err
 	}
-	timeout, err := s.PlannerTimeoutMinutes.duration("planner_timeout_minutes", time.Minute)
+	timeout, err := duration(s.PlannerTimeoutMinutes, "planner_timeout_minutes", time.Minute)
 	if err != nil {
 		return Config{}, err
 	}
 
 	return Config{
-		Repository:     repository,
+		Repository:     s.Repository,
 		Policy:         policy,
 		PollInterval:   interval,
 		PlannerTimeout: timeout,
@@ -95,47 +90,28 @@ func (s *settings) validate() (Config, error) {
 }
 
 func (s *settings) planningPolicy() (planning.Policy, error) {
-	ids := make([]int64, len(s.TrustedLabelerIDs))
+	ids := make([]string, len(s.TrustedLabelerIDs))
 	for i, id := range s.TrustedLabelerIDs {
 		if id == nil {
 			return planning.Policy{}, invalid("trusted_labeler_ids cannot contain null")
 		}
-		ids[i] = int64(*id)
+		ids[i] = *id
 	}
-	return planning.NewPolicy(string(s.Label), ids)
+	return planning.NewPolicy(s.Label, ids)
 }
 
-// yamlString prevents YAML from silently converting numbers or booleans to text.
-type yamlString string
-
-func (s *yamlString) UnmarshalYAML(node *yaml.Node) error {
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!str" {
-		return invalid("repository and label must be strings")
+func duration(value *string, field string, unit time.Duration) (time.Duration, error) {
+	if value == nil {
+		return 0, invalid(field + " cannot be null")
 	}
-	*s = yamlString(node.Value)
-	return nil
-}
-
-// decimalInt rejects fractional and octal input before YAML can change its value.
-type decimalInt int64
-
-func (d *decimalInt) UnmarshalYAML(node *yaml.Node) error {
-	n, err := strconv.ParseInt(node.Value, 10, 64)
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!int" || err != nil || strconv.FormatInt(n, 10) != node.Value {
-		return invalid("IDs and time settings require decimal integers")
+	count, err := strconv.ParseInt(*value, 10, 64)
+	if err != nil || count <= 0 || strconv.FormatInt(count, 10) != *value {
+		return 0, invalid(field + " requires a positive decimal integer")
 	}
-	*d = decimalInt(n)
-	return nil
-}
-
-func (d *decimalInt) duration(field string, unit time.Duration) (time.Duration, error) {
-	if d == nil || *d <= 0 {
-		return 0, invalid(field + " must be positive")
-	}
-	if int64(*d) > math.MaxInt64/int64(unit) {
+	if count > math.MaxInt64/int64(unit) {
 		return 0, invalid(field + " exceeds the duration limit")
 	}
-	return time.Duration(*d) * unit, nil
+	return time.Duration(count) * unit, nil
 }
 
 func invalid(message string) error { return apperr.New(apperrcodes.InvalidConfiguration, message) }

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,7 +138,7 @@ type eventResponse struct {
 func (e eventResponse) toLabelEvent() issue.LabelEvent {
 	return issue.LabelEvent{
 		ID:        e.ID,
-		ActorID:   e.Actor.ID,
+		ActorID:   strconv.FormatInt(e.Actor.ID, 10),
 		Label:     e.Label.Name,
 		Action:    e.Event,
 		CreatedAt: e.CreatedAt,

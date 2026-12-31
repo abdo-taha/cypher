@@ -40,7 +40,7 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 	}
 	ctx := context.Background()
 	var source watcher.IssueSource = c
-	policy, err := planning.NewPolicy("agent-ready", []int64{42})
+	policy, err := planning.NewPolicy("agent-ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,13 +7,13 @@ import (
 
 func TestLatestLabelEvent(t *testing.T) {
 	const label = "agent-ready"
-	const owner = 42
+	const owner = "42"
 
 	first := LabelEvent{ID: 1, ActorID: owner, Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
 	removed := LabelEvent{ID: 2, ActorID: owner, Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
 	again := LabelEvent{ID: 3, ActorID: owner, Label: label, Action: "labeled", CreatedAt: time.Unix(102, 0)}
 	other := again
-	other.ActorID = 99
+	other.ActorID = "99"
 	unrelated := other
 	unrelated.Label = "bug"
 	tied := removed

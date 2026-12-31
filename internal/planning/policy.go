@@ -3,6 +3,7 @@ package planning
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -13,11 +14,11 @@ import (
 // Policy holds a snapshot of the planning rules. Its zero value rejects all issues.
 type Policy struct {
 	label             string
-	trustedLabelerIDs []int64
+	trustedLabelerIDs []string
 }
 
 // NewPolicy copies the trusted IDs so later changes to the input cannot change authorization.
-func NewPolicy(label string, trustedLabelerIDs []int64) (Policy, error) {
+func NewPolicy(label string, trustedLabelerIDs []string) (Policy, error) {
 	if strings.TrimSpace(label) == "" {
 		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "planning label is required")
 	}
@@ -25,8 +26,9 @@ func NewPolicy(label string, trustedLabelerIDs []int64) (Policy, error) {
 		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "at least one trusted labeler is required")
 	}
 	for _, id := range trustedLabelerIDs {
-		if id <= 0 {
-			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs must be positive")
+		n, err := strconv.ParseInt(id, 10, 64)
+		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id {
+			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs must be positive decimal strings")
 		}
 	}
 	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
@@ -47,6 +49,6 @@ func (p Policy) Evaluate(i issue.Issue) (issue.LabelEvent, bool) {
 	return event, true
 }
 
-func (p Policy) trusts(actorID int64) bool {
-	return actorID > 0 && slices.Contains(p.trustedLabelerIDs, actorID)
+func (p Policy) trusts(actorID string) bool {
+	return slices.Contains(p.trustedLabelerIDs, actorID)
 }

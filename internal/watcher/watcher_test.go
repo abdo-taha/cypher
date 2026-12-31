@@ -150,7 +150,7 @@ func waitForClose(t *testing.T, results <-chan ScanResult) {
 
 func testWatcher(t *testing.T, source Source) *Watcher {
 	t.Helper()
-	policy, err := planning.NewPolicy("ready", []int64{42})
+	policy, err := planning.NewPolicy("ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func testWatcher(t *testing.T, source Source) *Watcher {
 }
 
 func TestNewRejectsInvalidDependencies(t *testing.T) {
-	policy, err := planning.NewPolicy("ready", []int64{42})
+	policy, err := planning.NewPolicy("ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)
 	}
