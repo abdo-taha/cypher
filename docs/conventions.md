@@ -60,3 +60,13 @@ For paginated reads, test a valid empty array, an empty response and a failure a
 Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.
 
 For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
+
+## Classify external errors at the integration boundary
+
+Give failures that require different caller actions distinct sentinel or typed errors. Wrap them with `%w` to add operation context. Callers should use `errors.Is` or `errors.As` for decisions and reserve message text for people. The caller owns retry timing.
+
+Preserve context cancellation and deadlines. Prefer documented process exit codes or structured response fields. When a CLI only exposes an HTTP status through diagnostics, isolate that parsing in the adapter and provide a safe fallback. Keep raw output and credentials out of returned errors.
+
+Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/github/errors.go).
+
+Test representative output formats, unknown failures and conflicting signals. Verify that error identities survive wrapping, sensitive output stays private and failed commands cannot return partial results. See the [command error tests](../internal/github/errors_test.go).

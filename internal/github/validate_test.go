@@ -19,7 +19,7 @@ func TestValidateMissingCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	var validator watcher.SourceValidator = client
-	if err := validator.Validate(context.Background()); err == nil || !strings.Contains(err.Error(), "missing from PATH") {
+	if err := validator.Validate(context.Background()); !errors.Is(err, ErrCLINotFound) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -39,7 +39,9 @@ case "$6" in
  *) exit 1;;
 esac
 case "$reply" in
- error*) echo "secret $reply" >&2; exit 1;;
+ signed-out) exit 4;;
+ cancelled) exit 2;;
+ gh:*|offline) echo "secret" >&2; echo "$reply" >&2; exit 1;;
  *) printf '%s' "$reply";;
 esac
 `
@@ -60,17 +62,18 @@ esac
 	}{
 		{"empty repository", user, repo, "[]", "", 3},
 		{"existing issue", user, repo, "[{}]", "", 3},
-		{"signed out", "error gh auth login", repo, "[]", "gh auth login", 1},
-		{"invalid credentials", "error (HTTP 401)", repo, "[]", "authentication failed", 1},
+		{"cancelled", "cancelled", repo, "[]", "context canceled", 1},
+		{"signed out", "signed-out", repo, "[]", "gh auth login", 1},
+		{"invalid credentials", "gh: Bad credentials (HTTP 401)", repo, "[]", "authentication failed", 1},
 		{"missing identity", "{}", repo, "[]", "authenticated user", 1},
-		{"offline", "error offline", repo, "[]", "connectivity", 1},
-		{"hidden repository", user, "error (HTTP 404)", "[]", "org/project: not found or inaccessible", 2},
+		{"offline", "offline", repo, "[]", "connectivity", 1},
+		{"hidden repository", user, "gh: HTTP 404", "[]", "org/project: not found or inaccessible", 2},
 		{"redirect", user, `{"full_name":"other/project","has_issues":true}`, "[]", "different repository", 2},
 		{"missing metadata", user, "{}", "[]", "incomplete", 2},
 		{"disabled", user, `{"full_name":"org/project","has_issues":false}`, "[]", "disabled", 2},
-		{"denied", user, repo, "error (HTTP 403)", "issue read access for org/project: GitHub denied", 3},
-		{"rate limit", user, repo, "error (HTTP 429)", "rate limit", 3},
-		{"server failure", user, repo, "error (HTTP 503)", "HTTP 503", 3},
+		{"denied", user, repo, "gh: Forbidden (HTTP 403)", "issue read access for org/project: GitHub denied", 3},
+		{"rate limit", user, repo, "gh: HTTP 429", "rate limit", 3},
+		{"server failure", user, repo, "gh: HTTP 503", "HTTP 503", 3},
 		{"malformed", user, repo, "{", "invalid GitHub response", 3},
 		{"null", user, repo, "null", "invalid issue list", 3},
 	}

@@ -38,12 +38,20 @@ func NewClient(repository string) (*Client, error) {
 }
 
 func fetchAllPages(ctx context.Context, path string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "--method", "GET", "--paginate", path)
+	return runAPI(ctx, "--paginate", path)
+}
+
+func runAPI(ctx context.Context, args ...string) ([]byte, error) {
+	args = append([]string{"api", "--hostname", "github.com", "--method", "GET"}, args...)
+	cmd := exec.CommandContext(ctx, "gh", args...)
 	data, err := cmd.Output()
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	return data, err
+	if err != nil {
+		return nil, commandError(err)
+	}
+	return data, nil
 }
 
 // gh api --paginate may emit one JSON array per page.

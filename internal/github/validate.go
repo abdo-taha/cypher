@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
-	"regexp"
 	"strings"
 )
 
@@ -65,48 +63,12 @@ func (c *Client) checkIssueAccess(ctx context.Context) error {
 }
 
 func probe(ctx context.Context, path string, target any) error {
-	cmd := exec.CommandContext(ctx, "gh", "api", "--hostname", "github.com", "--method", "GET", path)
-	data, err := cmd.Output()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
+	data, err := runAPI(ctx, path)
 	if err != nil {
-		return validationError(err)
+		return err
 	}
 	if json.Unmarshal(data, target) != nil {
 		return errors.New("invalid GitHub response")
 	}
 	return nil
-}
-
-var httpStatus = regexp.MustCompile(`\(HTTP ([0-9]{3})\)`)
-
-// Report actionable errors without printing raw command output or credentials.
-func validationError(err error) error {
-	if errors.Is(err, exec.ErrNotFound) {
-		return errors.New("GitHub CLI (gh) is missing from PATH")
-	}
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) {
-		return fmt.Errorf("could not run gh: %w", err)
-	}
-	stderr := string(exit.Stderr)
-	if match := httpStatus.FindStringSubmatch(stderr); match != nil {
-		switch match[1] {
-		case "401":
-			return errors.New("authentication failed, run gh auth login --hostname github.com")
-		case "403":
-			return errors.New("GitHub denied access (HTTP 403), check token permissions and rate limits")
-		case "404":
-			return errors.New("not found or inaccessible (HTTP 404), check owner/name and repository access")
-		case "429":
-			return errors.New("GitHub rate limit reached, retry later")
-		default:
-			return fmt.Errorf("GitHub returned HTTP %s", match[1])
-		}
-	}
-	if strings.Contains(stderr, "gh auth login") {
-		return errors.New("sign in with gh auth login --hostname github.com")
-	}
-	return errors.New("GitHub request failed, check connectivity and gh auth status")
 }
