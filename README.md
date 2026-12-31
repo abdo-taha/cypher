@@ -2,11 +2,11 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — The CLI currently supports `--help` and `--version`. The configuration loader, watcher, GitHub client and planning policy are implemented as internal packages. Automatic monitoring, task storage and Codex planning are still in development.
+**Development status** — `cypher watch` reports issues eligible for planning. Task storage and Codex planning are still in development.
 
 ## Build and run
 
-Install [Go](https://go.dev/dl/) 1.22 or later and Git. The current CLI runs without GitHub or Codex credentials. The configuration package uses a Go YAML module, which Go downloads on the first test run.
+Install [Go](https://go.dev/dl/) 1.22 or later and Git. Help and version commands run without credentials. The configuration package uses a Go YAML module, which Go downloads on the first build or test run.
 
 ```sh
 git clone https://github.com/abdo-taha/cypher.git
@@ -22,7 +22,23 @@ On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.e
 
 Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the repository to `owner/name`, set `planning_ready_label` to the label that marks issues ready for planning and replace the placeholder ID with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. The placeholder is invalid by design. Keep tokens out of this file.
 
-The loader is available internally. The CLI will start reading the file when the watch command is connected.
+## Watch a repository
+
+Install GitHub CLI and sign in with `gh auth login` using an account with read access to the repository. By default, Cypher reads `cypher.yaml` from the current working directory.
+
+```sh
+./cypher watch
+```
+
+Run `cypher watch --help` to see watch options. Use `--config` to select another file. Relative paths start in the current working directory.
+
+```sh
+./cypher watch --config ./configs/production.yaml
+```
+
+Cypher validates access, scans immediately and repeats every `poll_seconds` (60 seconds by default). Press Ctrl+C to stop.
+
+Eligible issue numbers appear on standard output and may repeat on each scan. Startup failures stop the command. During polling, errors go to standard error and Cypher continues reporting eligible issues and polling. The command only reads GitHub data. It does not store tasks or call Codex.
 
 ## Planned workflow for v0.0.1
 
