@@ -18,5 +18,10 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("[%s] %s", e.Code, e.Message)
 }
 
+// Retryable reports the default retry policy for this error's code.
+func (e *Error) Retryable() bool {
+	return e.Code.Retryable()
+}
+
 // Unwrap preserves safe causes for errors.Is and errors.As.
 func (e *Error) Unwrap() error { return e.Cause }
