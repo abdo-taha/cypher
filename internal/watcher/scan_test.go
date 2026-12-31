@@ -32,13 +32,13 @@ func (s *fakeSource) LabelHistory(ctx context.Context, number int) (issue.Histor
 }
 
 func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
-	policy, err := planning.NewPolicy("ready", []int64{42})
+	policy, err := planning.NewPolicy("ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	approved := issue.LabelEvent{ID: 100, ActorID: 42, Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
+	approved := issue.LabelEvent{ID: 100, ActorID: "42", Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
 	untrusted := approved
-	untrusted.ActorID = 99
+	untrusted.ActorID = "99"
 	historyErr := errors.New("history unavailable")
 	source := &fakeSource{
 		list: func(_ context.Context, label string) ([]issue.Issue, error) {

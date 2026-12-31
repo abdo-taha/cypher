@@ -19,7 +19,7 @@ func New(source Source, policy planning.Policy) (*Watcher, error) {
 	if missingSource(source) {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "issue source is required")
 	}
-	if policy.Label() == "" {
+	if policy.PlanningReadyLabel() == "" {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "planning policy is required")
 	}
 	return &Watcher{source: source, policy: policy}, nil

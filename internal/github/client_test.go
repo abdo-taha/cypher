@@ -15,6 +15,13 @@ import (
 const added = `[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:00:00Z"}]`
 const removed = `[{"event":"unlabeled","id":12,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:01:00Z"}]`
 
+func TestMissingActorHasNoID(t *testing.T) {
+	event := eventResponse{}.toLabelEvent()
+	if event.ActorID != "" {
+		t.Fatalf("missing actor mapped to %q", event.ActorID)
+	}
+}
+
 func TestReadIssuesAndEvaluate(t *testing.T) {
 	c, err := NewClient("example/project")
 	if err != nil {
@@ -40,11 +47,11 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 	}
 	ctx := context.Background()
 	var source watcher.IssueSource = c
-	policy, err := planning.NewPolicy("agent-ready", []int64{42})
+	policy, err := planning.NewPolicy("agent-ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	issues, err := source.OpenIssues(ctx, policy.Label())
+	issues, err := source.OpenIssues(ctx, policy.PlanningReadyLabel())
 	if err != nil || len(issues) != 2 || issues[0].Number != 4 || issues[1].Number != 5 {
 		t.Fatalf("issues=%v err=%v", issues, err)
 	}

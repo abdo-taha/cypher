@@ -12,27 +12,27 @@ import (
 
 func TestEvaluate(t *testing.T) {
 	const label = "agent-ready"
-	policy, err := NewPolicy(label, []int64{42, 73})
+	policy, err := NewPolicy(label, []string{"42", "user-A7"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := issue.LabelEvent{ID: 1, ActorID: 42, Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
-	removed := issue.LabelEvent{ID: 2, ActorID: 42, Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
-	candidate := func(actor int64) issue.Issue {
+	first := issue.LabelEvent{ID: 1, ActorID: "42", Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
+	removed := issue.LabelEvent{ID: 2, ActorID: "42", Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
+	candidate := func(actor string) issue.Issue {
 		latest := issue.LabelEvent{ID: 3, ActorID: actor, Label: label, Action: "labeled", CreatedAt: time.Unix(102, 0)}
 		return issue.Issue{Open: true, Labels: []string{label}, History: issue.History{
 			Complete: true, Events: []issue.LabelEvent{first, removed, latest},
 		}}
 	}
-	missingLabel := candidate(42)
+	missingLabel := candidate("42")
 	missingLabel.Labels = nil
-	latestRemoval := candidate(42)
+	latestRemoval := candidate("42")
 	latestRemoval.History.Events = []issue.LabelEvent{first, removed}
-	closed := candidate(42)
+	closed := candidate("42")
 	closed.Open = false
-	pr := candidate(42)
+	pr := candidate("42")
 	pr.PullRequest = true
-	incomplete := candidate(42)
+	incomplete := candidate("42")
 	incomplete.History.Complete = false
 
 	tests := []struct {
@@ -41,12 +41,14 @@ func TestEvaluate(t *testing.T) {
 		input  issue.Issue
 		want   bool
 	}{
-		{"first trusted account", policy, candidate(42), true},
-		{"second trusted account", policy, candidate(73), true},
-		{"untrusted relabel invalidates earlier trust", policy, candidate(99), false},
-		{"zero policy", Policy{}, candidate(42), false},
+		{"first trusted account", policy, candidate("42"), true},
+		{"second trusted account", policy, candidate("user-A7"), true},
+		{"case matters", policy, candidate("user-a7"), false},
+		{"leading zeros matter", policy, candidate("042"), false},
+		{"untrusted relabel invalidates earlier trust", policy, candidate("99"), false},
+		{"zero policy", Policy{}, candidate("42"), false},
 
-		{"missing actor", policy, candidate(0), false},
+		{"missing actor", policy, candidate(""), false},
 		{"label absent despite addition", policy, missingLabel, false},
 		{"latest removal despite present label", policy, latestRemoval, false},
 		{"closed", policy, closed, false},
@@ -69,21 +71,21 @@ func TestEvaluate(t *testing.T) {
 }
 
 func TestNewPolicyOwnsTrustedIDs(t *testing.T) {
-	ids := []int64{42}
+	ids := []string{"42"}
 	policy, err := NewPolicy("ready", ids)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids[0] = 99
+	ids[0] = "99"
 
-	if policy.Label() != "ready" {
-		t.Fatalf("unexpected label %q", policy.Label())
+	if policy.PlanningReadyLabel() != "ready" {
+		t.Fatalf("unexpected label %q", policy.PlanningReadyLabel())
 	}
-	for _, actor := range []int64{42, 99} {
+	for _, actor := range []string{"42", "99"} {
 		event := issue.LabelEvent{ID: 1, Label: "ready", Action: "labeled", ActorID: actor, CreatedAt: time.Unix(100, 0)}
 		input := issue.Issue{Open: true, Labels: []string{"ready"}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
-		if _, eligible := policy.Evaluate(input); eligible != (actor == 42) {
-			t.Errorf("changing constructor input affected authorization for actor %d", actor)
+		if _, eligible := policy.Evaluate(input); eligible != (actor == "42") {
+			t.Errorf("changing constructor input affected authorization for actor %q", actor)
 		}
 	}
 }
@@ -91,19 +93,19 @@ func TestNewPolicyOwnsTrustedIDs(t *testing.T) {
 func TestNewPolicyRejectsInvalidConfiguration(t *testing.T) {
 	for _, tt := range []struct {
 		name, label string
-		ids         []int64
+		ids         []string
 	}{
-		{"empty label", "", []int64{1}},
-		{"blank label", " \t", []int64{1}},
+		{"empty label", "", []string{"1"}},
+		{"blank label", " \t", []string{"1"}},
 		{"nil list", "ready", nil},
-		{"empty list", "ready", []int64{}},
-		{"zero ID", "ready", []int64{0}},
-		{"negative ID after valid ID", "ready", []int64{42, -1}},
+		{"empty list", "ready", []string{}},
+		{"empty ID", "ready", []string{""}},
+		{"blank ID after valid ID", "ready", []string{"42", " \t"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := NewPolicy(tt.label, tt.ids)
 			var failure *apperr.Error
-			if p.Label() != "" || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
+			if p.PlanningReadyLabel() != "" || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
 				t.Fatalf("got policy %v, error %v", p, err)
 			}
 		})
