@@ -1,0 +1,7 @@
+# Replace the repository and trusted account IDs before use.
+repository: example/project
+label: agent-ready
+trusted_labeler_ids:
+  - 0 # Replace this intentionally invalid value with your numeric GitHub user ID.
+poll_seconds: 60
+planner_timeout_minutes: 10

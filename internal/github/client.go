@@ -31,9 +31,17 @@ func isValidRepository(repository string) bool {
 		!strings.HasSuffix(repository, "/..")
 }
 
-func NewClient(repository string) (*Client, error) {
+// ValidateRepository checks the repository format without contacting GitHub.
+func ValidateRepository(repository string) error {
 	if !isValidRepository(repository) {
-		return nil, apperr.New(apperrcodes.InvalidConfiguration, "expected a GitHub repository in owner/name format")
+		return apperr.New(apperrcodes.InvalidConfiguration, "expected a GitHub repository in owner/name format")
+	}
+	return nil
+}
+
+func NewClient(repository string) (*Client, error) {
+	if err := ValidateRepository(repository); err != nil {
+		return nil, err
 	}
 	return &Client{repository: repository, get: fetchAllPages}, nil
 }

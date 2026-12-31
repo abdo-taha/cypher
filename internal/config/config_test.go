@@ -1,0 +1,110 @@
+package config
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/issue"
+)
+
+const minimal = `repository: org/my.project
+label: agent-ready
+trusted_labeler_ids: [42, 73]
+`
+
+func TestDecodeDefaultsAndTrust(t *testing.T) {
+	cfg, err := Decode(strings.NewReader(minimal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Repository != "org/my.project" || cfg.Policy.Label() != "agent-ready" || cfg.PollInterval != time.Minute || cfg.PlannerTimeout != 10*time.Minute {
+		t.Fatalf("unexpected settings: %+v", cfg)
+	}
+	for _, actor := range []int64{42, 73, 99} {
+		event := issue.LabelEvent{ID: 1, ActorID: actor, Action: "labeled", Label: "agent-ready", CreatedAt: time.Unix(42, 0)}
+		i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
+		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != 99) {
+			t.Errorf("unexpected eligibility for %d", actor)
+		}
+	}
+}
+
+func TestLoad(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cypher.yaml")
+	_, err := Load(path)
+	requireInvalid(t, err)
+	data := `repository: org/project
+label: "ready #1"
+trusted_labeler_ids:
+  - 42
+poll_seconds: 15
+planner_timeout_minutes: 2
+`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PollInterval != 15*time.Second || cfg.PlannerTimeout != 2*time.Minute || cfg.Policy.Label() != "ready #1" {
+		t.Fatalf("unexpected settings: %+v", cfg)
+	}
+}
+
+func TestExampleRequiresExplicitTrust(t *testing.T) {
+	data, err := os.ReadFile("../../cypher.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Decode(strings.NewReader(string(data)))
+	requireInvalid(t, err)
+	if _, err := Decode(strings.NewReader(strings.Replace(string(data), "- 0 #", "- 42 #", 1))); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInvalidConfiguration(t *testing.T) {
+	for _, tt := range []struct{ name, data string }{
+		{"empty", ""}, {"malformed", "secret: ["}, {"sequence", "- one"},
+		{"multiple documents", minimal + "---\n{}"},
+		{"missing repository", "label: ready\ntrusted_labeler_ids: [42]"},
+		{"missing policy", "repository: org/project"},
+		{"no owner", strings.ReplaceAll(minimal, "org/", "")},
+		{"blank label", strings.ReplaceAll(minimal, "agent-ready", "' '")},
+		{"non-string label", strings.ReplaceAll(minimal, "agent-ready", "123")},
+		{"duplicate key", minimal + "label: secret"},
+		{"unknown key", minimal + "secret: value"},
+		{"no trusted IDs", strings.ReplaceAll(minimal, "[42, 73]", "[]")},
+		{"invalid list", strings.ReplaceAll(minimal, "[42, 73]", "42")},
+		{"fractional ID", strings.ReplaceAll(minimal, "42", "42.5")},
+		{"negative ID", strings.ReplaceAll(minimal, "42", "-1")},
+		{"octal ID", strings.ReplaceAll(minimal, "42", "042")},
+		{"oversized ID", strings.ReplaceAll(minimal, "42", "9223372036854775808")},
+		{"null interval", minimal + "poll_seconds: null"},
+		{"zero interval", minimal + "poll_seconds: 0"},
+		{"overflow", minimal + "planner_timeout_minutes: 9223372036854775807"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Decode(strings.NewReader(tt.data))
+			requireInvalid(t, err)
+			if cfg.Repository != "" || cfg.Policy.Label() != "" || cfg.PollInterval != 0 || cfg.PlannerTimeout != 0 {
+				t.Fatal("returned partial configuration")
+			}
+		})
+	}
+}
+
+func requireInvalid(t *testing.T, err error) {
+	t.Helper()
+	var failure *apperr.Error
+	if !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("expected safe configuration error, got %v", err)
+	}
+}

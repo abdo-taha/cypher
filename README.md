@@ -2,11 +2,11 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — The CLI currently supports `--help` and `--version`. The GitHub client and planning policy are implemented as internal packages. Automatic monitoring, task storage and Codex planning are still in development.
+**Development status** — The CLI currently supports `--help` and `--version`. The configuration loader, watcher, GitHub client and planning policy are implemented as internal packages. Automatic monitoring, task storage and Codex planning are still in development.
 
 ## Build and run
 
-Install [Go](https://go.dev/dl/) 1.22 or later and Git. The current CLI builds with the Go standard library and runs without GitHub or Codex credentials.
+Install [Go](https://go.dev/dl/) 1.22 or later and Git. The current CLI runs without GitHub or Codex credentials. The configuration package uses a Go YAML module, which Go downloads on the first test run.
 
 ```sh
 git clone https://github.com/abdo-taha/cypher.git
@@ -17,6 +17,12 @@ go build -o cypher ./cmd/cypher
 ```
 
 On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.exe --version`.
+
+## Prepare a configuration
+
+Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the repository to `owner/name` and replace the placeholder ID with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. The placeholder is invalid by design. Keep tokens out of this file.
+
+The loader is available internally. The CLI will start reading the file when the watch command is connected.
 
 ## Planned workflow for v0.0.1
 
