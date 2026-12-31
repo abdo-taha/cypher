@@ -2,7 +2,7 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — `cypher watch` reports issues eligible for planning. Task storage and Codex planning are still in development.
+**Development status** — `cypher watch` reports issues eligible for planning. The internal SQLite queue can store verified snapshots. The CLI does not yet capture snapshots, open a database or call Codex.
 
 ## Build and run
 
@@ -58,6 +58,8 @@ Run the checks from the repository root.
 go test ./...
 go vet ./...
 ```
+
+The [SQLite queue](docs/decisions/0004-queue-snapshots.md) tests use temporary database files and the same pure Go SQLite driver as the store. They run without Python, a C compiler or a separate SQLite installation.
 
 Read the [contribution guide](CONTRIBUTING.md) and [engineering conventions](docs/conventions.md). The [architecture decisions](docs/decisions/) explain how Cypher separates issue history, planning policy and error handling.
 
