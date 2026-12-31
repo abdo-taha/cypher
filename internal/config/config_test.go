@@ -19,17 +19,18 @@ trusted_labeler_ids: [42, 73]
 `
 
 func TestDecodeDefaultsAndTrust(t *testing.T) {
-	cfg, err := Decode(strings.NewReader(minimal))
+	data := strings.ReplaceAll(minimal, "[42, 73]", `["user-A7", "042", "9223372036854775808"]`)
+	cfg, err := Decode(strings.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Repository != "org/my.project" || cfg.Policy.Label() != "agent-ready" || cfg.PollInterval != time.Minute || cfg.PlannerTimeout != 10*time.Minute {
 		t.Fatalf("unexpected settings: %+v", cfg)
 	}
-	for _, actor := range []string{"42", "73", "99"} {
+	for _, actor := range []string{"user-A7", "042", "9223372036854775808", "42"} {
 		event := issue.LabelEvent{ID: 1, ActorID: actor, Action: "labeled", Label: "agent-ready", CreatedAt: time.Unix(42, 0)}
 		i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
-		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != "99") {
+		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != "42") {
 			t.Errorf("unexpected eligibility for %q", actor)
 		}
 	}
@@ -109,7 +110,7 @@ func TestExampleRequiresExplicitTrust(t *testing.T) {
 	}
 	_, err = Decode(strings.NewReader(string(data)))
 	requireInvalid(t, err)
-	if _, err := Decode(strings.NewReader(strings.Replace(string(data), `- "0" #`, `- "42" #`, 1))); err != nil {
+	if _, err := Decode(strings.NewReader(strings.Replace(string(data), `- "" #`, `- "42" #`, 1))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -131,10 +132,7 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"quoted timeout", minimal + "planner_timeout_minutes: '5'"},
 		{"negative timeout", minimal + "planner_timeout_minutes: -1"},
 		{"duplicate ID field", minimal + "trusted_labeler_ids: [99]"},
-		{"fractional ID", strings.ReplaceAll(minimal, "42", "42.5")},
-		{"negative ID", strings.ReplaceAll(minimal, "42", "-1")},
-		{"octal ID", strings.ReplaceAll(minimal, "42", "042")},
-		{"oversized ID", strings.ReplaceAll(minimal, "42", "9223372036854775808")},
+		{"blank ID", strings.ReplaceAll(minimal, "42", "' '")},
 		{"zero interval", minimal + "poll_seconds: 0"},
 		{"overflow", minimal + "planner_timeout_minutes: 9223372036854775807"},
 	} {

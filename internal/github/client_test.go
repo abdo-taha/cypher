@@ -15,6 +15,13 @@ import (
 const added = `[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:00:00Z"}]`
 const removed = `[{"event":"unlabeled","id":12,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:01:00Z"}]`
 
+func TestMissingActorHasNoID(t *testing.T) {
+	event := eventResponse{}.toLabelEvent()
+	if event.ActorID != "" {
+		t.Fatalf("missing actor mapped to %q", event.ActorID)
+	}
+}
+
 func TestReadIssuesAndEvaluate(t *testing.T) {
 	c, err := NewClient("example/project")
 	if err != nil {

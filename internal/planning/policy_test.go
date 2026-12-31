@@ -12,7 +12,7 @@ import (
 
 func TestEvaluate(t *testing.T) {
 	const label = "agent-ready"
-	policy, err := NewPolicy(label, []string{"42", "73"})
+	policy, err := NewPolicy(label, []string{"42", "user-A7"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,9 @@ func TestEvaluate(t *testing.T) {
 		want   bool
 	}{
 		{"first trusted account", policy, candidate("42"), true},
-		{"second trusted account", policy, candidate("73"), true},
+		{"second trusted account", policy, candidate("user-A7"), true},
+		{"case matters", policy, candidate("user-a7"), false},
+		{"leading zeros matter", policy, candidate("042"), false},
 		{"untrusted relabel invalidates earlier trust", policy, candidate("99"), false},
 		{"zero policy", Policy{}, candidate("42"), false},
 
@@ -98,10 +100,7 @@ func TestNewPolicyRejectsInvalidConfiguration(t *testing.T) {
 		{"nil list", "ready", nil},
 		{"empty list", "ready", []string{}},
 		{"empty ID", "ready", []string{""}},
-		{"leading zero", "ready", []string{"042"}},
-		{"fractional ID", "ready", []string{"42.5"}},
-		{"zero ID", "ready", []string{"0"}},
-		{"negative ID after valid ID", "ready", []string{"42", "-1"}},
+		{"blank ID after valid ID", "ready", []string{"42", " \t"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := NewPolicy(tt.label, tt.ids)

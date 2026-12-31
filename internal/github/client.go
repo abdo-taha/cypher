@@ -136,9 +136,13 @@ type eventResponse struct {
 }
 
 func (e eventResponse) toLabelEvent() issue.LabelEvent {
+	var actorID string
+	if e.Actor.ID > 0 {
+		actorID = strconv.FormatInt(e.Actor.ID, 10)
+	}
 	return issue.LabelEvent{
 		ID:        e.ID,
-		ActorID:   strconv.FormatInt(e.Actor.ID, 10),
+		ActorID:   actorID,
 		Label:     e.Label.Name,
 		Action:    e.Event,
 		CreatedAt: e.CreatedAt,

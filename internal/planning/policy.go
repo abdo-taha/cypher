@@ -3,7 +3,6 @@ package planning
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -26,9 +25,8 @@ func NewPolicy(label string, trustedLabelerIDs []string) (Policy, error) {
 		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "at least one trusted labeler is required")
 	}
 	for _, id := range trustedLabelerIDs {
-		n, err := strconv.ParseInt(id, 10, 64)
-		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != id {
-			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs must be positive decimal strings")
+		if strings.TrimSpace(id) == "" {
+			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs cannot be blank")
 		}
 	}
 	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
