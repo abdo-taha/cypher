@@ -6,11 +6,11 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/github"
 	"github.com/abdo-taha/cypher/internal/planning"
 	"go.yaml.in/yaml/v3"
 )
@@ -61,8 +61,8 @@ func Decode(r io.Reader) (Config, error) {
 }
 
 func (s *settings) validate() (Config, error) {
-	if err := github.ValidateRepository(s.Repository); err != nil {
-		return Config{}, err
+	if strings.TrimSpace(s.Repository) == "" {
+		return Config{}, invalid("repository is required")
 	}
 
 	policy, err := s.planningPolicy()

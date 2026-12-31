@@ -36,6 +36,17 @@ func TestDecodeDefaultsAndTrust(t *testing.T) {
 	}
 }
 
+func TestDecodePreservesSourceRepository(t *testing.T) {
+	const repository = "group/subgroup/project"
+	cfg, err := Decode(strings.NewReader(strings.ReplaceAll(minimal, "org/my.project", repository)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Repository != repository {
+		t.Fatalf("repository = %q, want %q", cfg.Repository, repository)
+	}
+}
+
 func TestDecodePreservesQuotedLabelAndLargeID(t *testing.T) {
 	const data = `repository: org/project
 label: "123"
@@ -121,7 +132,7 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"multiple documents", minimal + "---\n{}"},
 		{"missing repository", "label: ready\ntrusted_labeler_ids: [42]"},
 		{"missing policy", "repository: org/project"},
-		{"no owner", strings.ReplaceAll(minimal, "org/", "")},
+		{"blank repository", strings.ReplaceAll(minimal, "org/my.project", "'  '")},
 		{"blank label", strings.ReplaceAll(minimal, "agent-ready", "' '")},
 		{"duplicate key", minimal + "label: secret"},
 		{"unknown key", minimal + "secret: value"},
