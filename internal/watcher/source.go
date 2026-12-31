@@ -16,3 +16,8 @@ type IssueSource interface {
 	// must return an error and leave History.Complete false.
 	LabelHistory(ctx context.Context, number int) (issue.History, error)
 }
+
+// SourceValidator checks access before the watcher starts polling.
+type SourceValidator interface {
+	Validate(ctx context.Context) error
+}
