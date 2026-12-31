@@ -1,0 +1,95 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+const settings = `repository: example/project
+planning_ready_label: ready
+trusted_labeler_ids: ["42"]
+poll_seconds: 30
+`
+
+func TestWatchStartupFailure(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	path := filepath.Join(dir, "cypher.yaml")
+	for _, tc := range []struct{ name, config, want string }{
+		{"missing config", "", "configuration file not found"},
+		{"invalid repository", strings.Replace(settings, "example/project", "project", 1), "owner/name"},
+		{"missing gh", settings, "missing from PATH"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.config != "" {
+				if err := os.WriteFile(path, []byte(tc.config), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out bytes.Buffer
+			err := watch(context.Background(), path, &out, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || out.Len() != 0 {
+				t.Fatalf("stdout=%q err=%v", out.String(), err)
+			}
+		})
+	}
+}
+
+func TestWatchPartialScan(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture requires /bin/sh")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	path := filepath.Join(dir, "cypher.yaml")
+	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const gh = `#!/bin/sh
+for path do :; done
+case "$path" in
+  user) echo '{"login":"tester"}' ;;
+  repos/example/project) echo '{"full_name":"example/project","has_issues":true}' ;;
+  */issues\?per_page=1) echo '[]' ;;
+  */issues\?state=open*labels=ready) echo '[
+    {"number":1,"state":"open","labels":[{"name":"ready"}]},
+    {"number":2,"state":"open","labels":[{"name":"ready"}],"body":"private"}]' ;;
+  */1/events*) echo "private" >&2; exit 1 ;;
+  */2/events*) echo '[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"ready"},"created_at":"2026-01-01T10:00:00Z"}]' ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var out bytes.Buffer
+	diagnostics := &cancelWriter{cancel: cancel}
+	if err := watch(ctx, path, &out, diagnostics); err != nil {
+		t.Fatal(err)
+	}
+	want := "Watching example/project\nPlanning label: \"ready\"\nPoll interval: 30s\nIssue #2 eligible for planning\nStopping Cypher...\n"
+	if out.String() != want || !strings.Contains(diagnostics.buf.String(), "issue #1") || strings.Contains(diagnostics.buf.String(), "private") {
+		t.Fatalf("stdout=%q stderr=%q", out.String(), diagnostics.buf.String())
+	}
+}
+
+// Stop after the first scan reports its error, without waiting for a tick.
+type cancelWriter struct {
+	buf    bytes.Buffer
+	cancel context.CancelFunc
+}
+
+func (w *cancelWriter) Write(p []byte) (int, error) {
+	w.cancel()
+	return w.buf.Write(p)
+}
