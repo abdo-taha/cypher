@@ -24,8 +24,14 @@ type Client struct {
 
 var repositoryName = regexp.MustCompile("^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$")
 
+func isValidRepository(repository string) bool {
+	return repositoryName.MatchString(repository) &&
+		!strings.HasSuffix(repository, "/.") &&
+		!strings.HasSuffix(repository, "/..")
+}
+
 func NewClient(repository string) (*Client, error) {
-	if !repositoryName.MatchString(repository) || strings.HasSuffix(repository, "/.") || strings.HasSuffix(repository, "/..") {
+	if !isValidRepository(repository) {
 		return nil, errors.New("expected a GitHub repository in owner/name format")
 	}
 	return &Client{repository: repository, get: getPages}, nil

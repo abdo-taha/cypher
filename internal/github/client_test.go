@@ -93,9 +93,17 @@ func TestEmptyPage(t *testing.T) {
 }
 
 func TestInvalidRepository(t *testing.T) {
-	for _, name := range []string{"", "project", "org/..", "org/repo/issues", "org/repo?state=all"} {
+	for _, name := range []string{"", "project", "org/.", "org/..", "org/repo/issues", "org/repo?state=all"} {
 		if _, err := NewClient(name); err == nil {
 			t.Errorf("accepted %q", name)
+		}
+	}
+}
+
+func TestRepositoryNamesWithDots(t *testing.T) {
+	for _, name := range []string{"org/.github", "org/my.project"} {
+		if _, err := NewClient(name); err != nil {
+			t.Errorf("rejected %q: %v", name, err)
 		}
 	}
 }
