@@ -32,7 +32,7 @@ func (s *fakeSource) LabelHistory(ctx context.Context, number int) (issue.Histor
 }
 
 func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
-	policy := planning.Policy{Label: "ready", TrustedLabelerIDs: []int64{42}}
+	policy := planning.NewPolicy("ready", []int64{42})
 	approved := issue.LabelEvent{ID: 100, ActorID: 42, Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
 	untrusted := approved
 	untrusted.ActorID = 99
@@ -62,7 +62,6 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 		},
 	}
 	w := New(source, policy)
-	policy.TrustedLabelerIDs[0] = 99
 	result := w.Scan(context.Background())
 	if !errors.Is(result.Err, historyErr) || !strings.Contains(result.Err.Error(), "#1") {
 		t.Fatalf("lost issue failure: %v", result.Err)

@@ -3,7 +3,6 @@ package watcher
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -17,7 +16,6 @@ type Watcher struct {
 }
 
 func New(source Source, policy planning.Policy) *Watcher {
-	policy.TrustedLabelerIDs = slices.Clone(policy.TrustedLabelerIDs)
 	return &Watcher{source: source, policy: policy}
 }
 

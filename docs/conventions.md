@@ -28,6 +28,12 @@ Let the package name supply context too. Prefer `github.Client` and `github.NewC
 
 [ADR-0001](decisions/0001-separate-planning-policy.md) explains why the order of these operations matters.
 
+## Encapsulate mutable state at construction
+
+Give policies and configuration objects ownership of their data. Keep mutable fields private and copy caller-owned slices and maps in the constructor. Copy nested mutable values too when needed. Avoid returning references to internal collections. Consumers should be able to share the constructed value without remembering to clone it.
+
+For example, [planning.NewPolicy](../internal/planning/policy.go) copies the trusted IDs and exposes only the label and eligibility decision. Test that changing the original slice cannot change authorization. Keep zero values safe where practical. An empty policy grants no approvals.
+
 ## Extract helpers around distinct questions
 
 Prefer a helper when its name clarifies a step. In [the issue model](../internal/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.

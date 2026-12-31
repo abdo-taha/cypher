@@ -27,7 +27,7 @@ func (w *Watcher) Scan(ctx context.Context) ScanResult {
 	if err := ctx.Err(); err != nil {
 		return ScanResult{Err: err}
 	}
-	issues, err := w.source.OpenIssues(ctx, w.policy.Label)
+	issues, err := w.source.OpenIssues(ctx, w.policy.Label())
 	if err != nil {
 		return ScanResult{Err: fmt.Errorf("scan issues: %w", err)}
 	}
