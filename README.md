@@ -24,10 +24,16 @@ Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the reposi
 
 ## Watch a repository
 
-Install GitHub CLI and sign in with `gh auth login` using an account with read access to the repository. From the directory containing `cypher.yaml`, run
+Install GitHub CLI and sign in with `gh auth login` using an account with read access to the repository. By default, Cypher reads `cypher.yaml` from the current working directory.
 
 ```sh
 ./cypher watch
+```
+
+Use `--config` to select another file. Relative paths start in the current working directory.
+
+```sh
+./cypher watch --config ./configs/production.yaml
 ```
 
 Cypher validates access, scans immediately and repeats every `poll_seconds` (60 seconds by default). Press Ctrl+C to stop.
