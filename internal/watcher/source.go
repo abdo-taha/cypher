@@ -1,4 +1,4 @@
-// Package watcher defines the dependencies for monitoring issues.
+// Package watcher polls a repository for issues eligible for planning.
 package watcher
 
 import (
@@ -20,4 +20,10 @@ type IssueSource interface {
 // SourceValidator checks access before the watcher starts polling.
 type SourceValidator interface {
 	Validate(ctx context.Context) error
+}
+
+// Source combines the capabilities needed to start and run a watcher.
+type Source interface {
+	IssueSource
+	SourceValidator
 }
