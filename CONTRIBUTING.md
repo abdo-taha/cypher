@@ -37,3 +37,11 @@ feat(planning): evaluate issue eligibility for planning (#1)
 ```
 
 Choose a type such as `feat`, `fix`, `docs` or `test`. Add a scope when it helps identify the affected area. Describe the outcome in the imperative and use the commit body to explain important behavior or decisions. Omit intermediate review edits.
+
+## Reporting issues
+
+For a bug, include the Cypher version or commit, operating system, steps to reproduce, and expected and actual results. For a feature request, describe the workflow and what would improve it. Follow the [security policy](SECURITY.md) for potential vulnerabilities.
+
+## License
+
+Contributions intended for inclusion in Cypher are covered by the [Apache License, Version 2.0](LICENSE) unless explicitly stated otherwise. Only submit work you have permission to contribute. Preserve any applicable third-party license and attribution notices.
