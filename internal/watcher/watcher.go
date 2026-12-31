@@ -41,19 +41,23 @@ func missingSource(source Source) bool {
 // Watch validates the source once, then sends one result per scan starting
 // immediately. Cancel ctx when done reading. The watcher closes the channel.
 func (w *Watcher) Watch(ctx context.Context, interval time.Duration) (<-chan ScanResult, error) {
-	if interval <= 0 {
-		return nil, apperr.New(apperrcodes.InvalidConfiguration, "poll interval must be positive")
-	}
-	if err := ctx.Err(); err != nil {
+	if err := w.validateStartup(ctx, interval); err != nil {
 		return nil, err
-	}
-	if err := w.source.Validate(ctx); err != nil {
-		return nil, apperr.Wrap(err, "validate issue source")
 	}
 
 	results := make(chan ScanResult)
 	go w.poll(ctx, interval, results)
 	return results, nil
+}
+
+func (w *Watcher) validateStartup(ctx context.Context, interval time.Duration) error {
+	if interval <= 0 {
+		return apperr.New(apperrcodes.InvalidConfiguration, "poll interval must be positive")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return apperr.Wrap(w.source.Validate(ctx), "validate issue source")
 }
 
 func (w *Watcher) poll(ctx context.Context, interval time.Duration, results chan<- ScanResult) {

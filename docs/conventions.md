@@ -38,6 +38,8 @@ Validate required configuration and dependencies in constructors before starting
 
 ## Extract helpers around distinct questions
 
+Group related validation checks in a named helper so callers can follow the main operation. For example, [Watch](../internal/watcher/watcher.go) calls `validateStartup` before creating a channel or starting a goroutine. Check local inputs and cancellation before making external requests.
+
 Prefer a helper when its name clarifies a step. In [the issue model](../internal/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
 
 Name helpers for the behavior callers rely on. In the [GitHub client](../internal/github/client.go), `isValidRepository` names a validation rule and `fetchAllPages` makes the pagination guarantee explicit.
