@@ -1,23 +1,21 @@
 package main
 
 import (
-	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
-	"syscall"
 )
 
 const version = "0.0.1-dev"
 
-const usage = `Usage: cypher [command]
+const usage = `Usage: cypher <command> [options]
 
-  watch [--config PATH]  Monitor eligible GitHub issues (default: cypher.yaml)
-  --version              Print the Cypher version
-  --help                 Show this help`
+  watch       Monitor eligible GitHub issues
+  --version   Print the Cypher version
+  --help      Show this help
+
+Run cypher watch --help for watch options.`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
@@ -31,35 +29,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stdout, usage)
 		return nil
 	}
-	if len(args) != 1 && args[0] != "watch" {
-		return errors.New(usage)
-	}
 	switch args[0] {
-	case "--help", "-help", "-h":
-		fmt.Fprintln(stdout, usage)
-	case "--version", "-version":
-		fmt.Fprintln(stdout, "Cypher", version)
 	case "watch":
-		flags := flag.NewFlagSet("watch", flag.ContinueOnError)
-		flags.SetOutput(io.Discard)
-		path := flags.String("config", "cypher.yaml", "path to the YAML configuration file")
-		if err := flags.Parse(args[1:]); errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(stdout, usage)
-			return nil
-		} else if err != nil {
-			return err
-		}
-		if flags.NArg() != 0 || *path == "" {
+		return runWatch(args[1:], stdout, stderr)
+	case "--help", "-help", "-h":
+		if len(args) != 1 {
 			return errors.New(usage)
 		}
-
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		err := watch(ctx, *path, stdout, stderr)
-		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
-			return nil
+		fmt.Fprintln(stdout, usage)
+	case "--version", "-version":
+		if len(args) != 1 {
+			return errors.New(usage)
 		}
-		return err
+		fmt.Fprintln(stdout, "Cypher", version)
 	default:
 		return errors.New(usage)
 	}

@@ -30,7 +30,7 @@ Install GitHub CLI and sign in with `gh auth login` using an account with read a
 ./cypher watch
 ```
 
-Use `--config` to select another file. Relative paths start in the current working directory.
+Run `cypher watch --help` to see watch options. Use `--config` to select another file. Relative paths start in the current working directory.
 
 ```sh
 ./cypher watch --config ./configs/production.yaml

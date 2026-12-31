@@ -2,13 +2,49 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/abdo-taha/cypher/internal/config"
 	"github.com/abdo-taha/cypher/internal/github"
 	"github.com/abdo-taha/cypher/internal/watcher"
 )
+
+const watchUsage = `Usage: cypher watch [options]
+
+  --config PATH  YAML configuration file (default: cypher.yaml)
+  --help         Show this help`
+
+func runWatch(args []string, stdout, stderr io.Writer) error {
+	flags := flag.NewFlagSet("watch", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	path := flags.String("config", "cypher.yaml", "path to the YAML configuration file")
+	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintln(stdout, watchUsage)
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("watch takes no positional arguments")
+	}
+	if *path == "" {
+		return errors.New("--config requires a non-empty path")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := watch(ctx, *path, stdout, stderr)
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
 
 func watch(ctx context.Context, path string, stdout, stderr io.Writer) error {
 	cfg, err := config.Load(path)

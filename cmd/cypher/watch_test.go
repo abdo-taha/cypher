@@ -18,6 +18,48 @@ trusted_labeler_ids: ["42"]
 poll_seconds: 30
 `
 
+func TestRunWatchHelp(t *testing.T) {
+	var out, diagnostics bytes.Buffer
+	err := runWatch([]string{"-h"}, &out, &diagnostics)
+	if err != nil || diagnostics.Len() != 0 || !strings.Contains(out.String(), "--config PATH") || !strings.Contains(out.String(), "cypher.yaml") {
+		t.Fatalf("stdout=%q stderr=%q err=%v", out.String(), diagnostics.String(), err)
+	}
+}
+
+func TestRunWatchInvalidArgs(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing path", []string{"--config"}, "needs an argument"},
+		{"empty path", []string{"--config="}, "non-empty path"},
+		{"unknown flag", []string{"--unknown"}, "unknown"},
+		{"extra argument", []string{"--config", "test.yaml", "extra"}, "positional arguments"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, diagnostics bytes.Buffer
+			err := runWatch(tc.args, &out, &diagnostics)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || out.Len() != 0 || diagnostics.Len() != 0 {
+				t.Fatalf("stdout=%q stderr=%q err=%v", out.String(), diagnostics.String(), err)
+			}
+		})
+	}
+}
+
+func TestWatchConfigPath(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	path := filepath.Join(dir, "custom settings.yaml")
+	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := run([]string{"watch", "--config", path}, io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "missing from PATH") {
+		t.Fatalf("expected startup to reach GitHub CLI validation, got %v", err)
+	}
+}
 func TestWatchStartupFailure(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)

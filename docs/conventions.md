@@ -88,3 +88,9 @@ Test representative output formats, unknown failures and conflicting signals. Ve
 Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. Use native Go fields and validate values after decoding. For example, the [configuration loader](../internal/config/config.go) reads account IDs as text. The [planning policy](../internal/planning/policy.go) rejects blank IDs and compares the remaining strings exactly. Each source adapter handles its own ID format.
 
 Keep source-specific validation in the adapter. The configuration loader requires a nonblank repository identifier and preserves it unchanged. [github.NewClient](../internal/github/client.go) enforces GitHub’s `owner/name` format before making any requests.
+
+## Let each CLI command parse its own arguments
+
+Keep dispatch in [main.go](../cmd/cypher/main.go). Pass the arguments after the command name and both output writers to a handler in the command's own file. For example, `runWatch(args[1:], stdout, stderr)` receives only the options for [watch](../cmd/cypher/watch.go).
+
+Give each handler its own `flag.FlagSet`, help text and argument validation. Handle help before startup and pass parsed values to the operation. Return errors to `main` so failures print once and only `main` calls `os.Exit`. Test each command alongside its implementation.
