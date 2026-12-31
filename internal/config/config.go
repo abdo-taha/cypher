@@ -39,7 +39,7 @@ func Load(path string) (Config, error) {
 
 type settings struct {
 	Repository            string    `yaml:"repository"`
-	Label                 string    `yaml:"label"`
+	PlanningReadyLabel    string    `yaml:"planning_ready_label"`
 	TrustedLabelerIDs     []*string `yaml:"trusted_labeler_ids"`
 	PollSeconds           int       `yaml:"poll_seconds"`
 	PlannerTimeoutMinutes int       `yaml:"planner_timeout_minutes"`
@@ -94,7 +94,7 @@ func (s *settings) planningPolicy() (planning.Policy, error) {
 		}
 		ids[i] = *id
 	}
-	return planning.NewPolicy(s.Label, ids)
+	return planning.NewPolicy(s.PlanningReadyLabel, ids)
 }
 
 func duration(count int, field string, unit time.Duration) (time.Duration, error) {

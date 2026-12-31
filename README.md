@@ -20,7 +20,7 @@ On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.e
 
 ## Prepare a configuration
 
-Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the repository to `owner/name` and replace the placeholder ID with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. The placeholder is invalid by design. Keep tokens out of this file.
+Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the repository to `owner/name`, set `planning_ready_label` to the label that marks issues ready for planning and replace the placeholder ID with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. The placeholder is invalid by design. Keep tokens out of this file.
 
 The loader is available internally. The CLI will start reading the file when the watch command is connected.
 

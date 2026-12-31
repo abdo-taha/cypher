@@ -51,7 +51,7 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	issues, err := source.OpenIssues(ctx, policy.Label())
+	issues, err := source.OpenIssues(ctx, policy.PlanningReadyLabel())
 	if err != nil || len(issues) != 2 || issues[0].Number != 4 || issues[1].Number != 5 {
 		t.Fatalf("issues=%v err=%v", issues, err)
 	}

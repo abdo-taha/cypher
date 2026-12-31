@@ -78,8 +78,8 @@ func TestNewPolicyOwnsTrustedIDs(t *testing.T) {
 	}
 	ids[0] = "99"
 
-	if policy.Label() != "ready" {
-		t.Fatalf("unexpected label %q", policy.Label())
+	if policy.PlanningReadyLabel() != "ready" {
+		t.Fatalf("unexpected label %q", policy.PlanningReadyLabel())
 	}
 	for _, actor := range []string{"42", "99"} {
 		event := issue.LabelEvent{ID: 1, Label: "ready", Action: "labeled", ActorID: actor, CreatedAt: time.Unix(100, 0)}
@@ -105,7 +105,7 @@ func TestNewPolicyRejectsInvalidConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := NewPolicy(tt.label, tt.ids)
 			var failure *apperr.Error
-			if p.Label() != "" || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
+			if p.PlanningReadyLabel() != "" || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
 				t.Fatalf("got policy %v, error %v", p, err)
 			}
 		})

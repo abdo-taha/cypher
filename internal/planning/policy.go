@@ -12,14 +12,14 @@ import (
 
 // Policy holds a snapshot of the planning rules. Its zero value rejects all issues.
 type Policy struct {
-	label             string
-	trustedLabelerIDs []string
+	planningReadyLabel string
+	trustedLabelerIDs  []string
 }
 
 // NewPolicy copies the trusted IDs so later changes to the input cannot change authorization.
-func NewPolicy(label string, trustedLabelerIDs []string) (Policy, error) {
-	if strings.TrimSpace(label) == "" {
-		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "planning label is required")
+func NewPolicy(planningReadyLabel string, trustedLabelerIDs []string) (Policy, error) {
+	if strings.TrimSpace(planningReadyLabel) == "" {
+		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "a label marking issues ready for planning is required")
 	}
 	if len(trustedLabelerIDs) == 0 {
 		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "at least one trusted labeler is required")
@@ -29,18 +29,18 @@ func NewPolicy(label string, trustedLabelerIDs []string) (Policy, error) {
 			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs cannot be blank")
 		}
 	}
-	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
+	return Policy{planningReadyLabel: planningReadyLabel, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
 }
 
-func (p Policy) Label() string { return p.label }
+func (p Policy) PlanningReadyLabel() string { return p.planningReadyLabel }
 
 // Evaluate returns the event to use for deduplication if the issue qualifies.
 // The caller is responsible for persisting and queueing the task.
 func (p Policy) Evaluate(i issue.Issue) (issue.LabelEvent, bool) {
-	if !i.Open || i.PullRequest || !i.HasLabel(p.label) {
+	if !i.Open || i.PullRequest || !i.HasLabel(p.planningReadyLabel) {
 		return issue.LabelEvent{}, false
 	}
-	event, ok := i.LatestLabelEvent(p.label)
+	event, ok := i.LatestLabelEvent(p.planningReadyLabel)
 	if !ok || event.Action != "labeled" || !p.trusts(event.ActorID) {
 		return issue.LabelEvent{}, false
 	}
