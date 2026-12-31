@@ -18,6 +18,8 @@ event, eligible := planningPolicy.Evaluate(issue)
 
 Here, `eligible` means the issue qualifies for planning. Use the returned event for deduplication only when eligibility is true. Choose boolean names that make this distinction clear.
 
+Let the package name supply context too. Prefer `github.Client` and `github.NewClient` over repeating the provider name. Use short, consistent receiver names such as `c` for `*Client`. Choose descriptive names for local variables when several roles are in scope.
+
 ## Keep facts, rules and actions separate
 
 - A model owns related facts. An issue carries its labels and history, including whether all pages were read.
@@ -30,6 +32,18 @@ Here, `eligible` means the issue qualifies for planning. Use the returned event 
 
 Prefer a helper when its name clarifies a step. In [the issue model](../internal/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
 
+Name helpers for the behavior callers rely on. In the [GitHub client](../internal/github/client.go), `isValidRepository` names a validation rule and `fetchAllPages` makes the pagination guarantee explicit.
+
+## Map API responses inside the integration package
+
+Keep provider-specific response types unexported and use the `Response` suffix, as in `labelResponse` and `eventResponse`. Export the fields that `encoding/json` needs to populate.
+
+When field mapping obscures a loop, extract a conversion method on the response type. Keep filtering in the caller so the conversion only maps data. For example, `LabelHistory` selects label changes before calling `toLabelEvent`.
+
+```go
+history.Events = append(history.Events, row.toLabelEvent())
+```
+
 ## Test behavior at each boundary
 
 Use table-driven tests for variations of one rule. Give each case a name that identifies the scenario.
@@ -38,6 +52,8 @@ Use table-driven tests for variations of one rule. Give each case a name that id
 - [Policy tests](../internal/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
 
 When a case crosses both boundaries, verify each result. For example, a removal should be discoverable in history and should block planning.
+
+For paginated reads, test a valid empty array, an empty response and a failure after a valid page. Only mark history complete when every page succeeds. The [GitHub tests](../internal/github/client_test.go) also check that a later removal invalidates an earlier approval.
 
 ## Define external dependencies through interfaces first
 
