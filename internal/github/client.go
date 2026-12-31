@@ -96,7 +96,7 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 	path := "repos/" + c.repository + "/issues?state=open&per_page=100&labels=" + url.QueryEscape(name)
 	data, err := c.get(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("list issues: %w", err)
+		return nil, apperr.Wrap(err, "list issues")
 	}
 	rows, err := decodePages[issueResponse](data)
 	if err != nil {
@@ -143,7 +143,7 @@ func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, e
 	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
 	data, err := c.get(ctx, path)
 	if err != nil {
-		return issue.History{}, fmt.Errorf("read issue #%d events: %w", number, err)
+		return issue.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%d events", number))
 	}
 	rows, err := decodePages[eventResponse](data)
 	if err != nil {

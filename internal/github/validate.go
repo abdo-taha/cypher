@@ -25,7 +25,7 @@ func (c *Client) Validate(ctx context.Context) error {
 func (c *Client) checkAuthentication(ctx context.Context) error {
 	var user struct{ Login string }
 	if err := probe(ctx, "user", &user); err != nil {
-		return fmt.Errorf("check GitHub authentication: %w", err)
+		return apperr.Wrap(err, "check GitHub authentication")
 	}
 	if user.Login == "" {
 		return apperr.New(apperrcodes.InvalidResponse, "GitHub did not return an authenticated user")
@@ -39,7 +39,7 @@ func (c *Client) checkRepositoryAccess(ctx context.Context) error {
 		HasIssues *bool  `json:"has_issues"`
 	}
 	if err := probe(ctx, "repos/"+c.repository, &repo); err != nil {
-		return fmt.Errorf("check repository %s: %w", c.repository, err)
+		return apperr.Wrap(err, "check repository "+c.repository)
 	}
 	if repo.FullName == "" || repo.HasIssues == nil {
 		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("incomplete repository metadata for %s", c.repository))
@@ -56,7 +56,7 @@ func (c *Client) checkRepositoryAccess(ctx context.Context) error {
 func (c *Client) checkIssueAccess(ctx context.Context) error {
 	var issues []struct{}
 	if err := probe(ctx, "repos/"+c.repository+"/issues?per_page=1", &issues); err != nil {
-		return fmt.Errorf("check issue read access for %s: %w", c.repository, err)
+		return apperr.Wrap(err, "check issue read access for "+c.repository)
 	}
 	if issues == nil {
 		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("invalid issue list for %s", c.repository))

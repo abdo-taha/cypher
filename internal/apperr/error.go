@@ -18,6 +18,15 @@ func New(code apperrcodes.Code, message string) *Error {
 	return &Error{Code: code, Message: message}
 }
 
+// Wrap adds operation context while preserving the original error and code.
+// Only wrap errors whose messages are safe to display.
+func Wrap(err error, operation string) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", operation, err)
+}
+
 func (e *Error) Error() string {
 	return fmt.Sprintf("[%s] %s", e.Code, e.Message)
 }

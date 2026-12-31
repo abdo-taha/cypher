@@ -3,22 +3,44 @@ package planning
 
 import (
 	"slices"
+	"strings"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/issue"
 )
 
+// Policy holds a snapshot of the planning rules. Its zero value rejects all issues.
 type Policy struct {
-	Label             string
-	TrustedLabelerIDs []int64
+	label             string
+	trustedLabelerIDs []int64
 }
+
+// NewPolicy copies the trusted IDs so later changes to the input cannot change authorization.
+func NewPolicy(label string, trustedLabelerIDs []int64) (Policy, error) {
+	if strings.TrimSpace(label) == "" {
+		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "planning label is required")
+	}
+	if len(trustedLabelerIDs) == 0 {
+		return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "at least one trusted labeler is required")
+	}
+	for _, id := range trustedLabelerIDs {
+		if id <= 0 {
+			return Policy{}, apperr.New(apperrcodes.InvalidConfiguration, "trusted labeler IDs must be positive")
+		}
+	}
+	return Policy{label: label, trustedLabelerIDs: slices.Clone(trustedLabelerIDs)}, nil
+}
+
+func (p Policy) Label() string { return p.label }
 
 // Evaluate returns the event to use for deduplication if the issue qualifies.
 // The caller is responsible for persisting and queueing the task.
 func (p Policy) Evaluate(i issue.Issue) (issue.LabelEvent, bool) {
-	if !i.Open || i.PullRequest || !i.HasLabel(p.Label) {
+	if !i.Open || i.PullRequest || !i.HasLabel(p.label) {
 		return issue.LabelEvent{}, false
 	}
-	event, ok := i.LatestLabelEvent(p.Label)
+	event, ok := i.LatestLabelEvent(p.label)
 	if !ok || event.Action != "labeled" || !p.trusts(event.ActorID) {
 		return issue.LabelEvent{}, false
 	}
@@ -26,5 +48,5 @@ func (p Policy) Evaluate(i issue.Issue) (issue.LabelEvent, bool) {
 }
 
 func (p Policy) trusts(actorID int64) bool {
-	return actorID > 0 && slices.Contains(p.TrustedLabelerIDs, actorID)
+	return actorID > 0 && slices.Contains(p.trustedLabelerIDs, actorID)
 }
