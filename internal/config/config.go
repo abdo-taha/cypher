@@ -6,7 +6,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"strconv"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -42,8 +41,8 @@ type settings struct {
 	Repository            string    `yaml:"repository"`
 	Label                 string    `yaml:"label"`
 	TrustedLabelerIDs     []*string `yaml:"trusted_labeler_ids"`
-	PollSeconds           *string   `yaml:"poll_seconds"`
-	PlannerTimeoutMinutes *string   `yaml:"planner_timeout_minutes"`
+	PollSeconds           int       `yaml:"poll_seconds"`
+	PlannerTimeoutMinutes int       `yaml:"planner_timeout_minutes"`
 }
 
 // Decode reads a single configuration document. Parser diagnostics may
@@ -51,9 +50,7 @@ type settings struct {
 func Decode(r io.Reader) (Config, error) {
 	decoder := yaml.NewDecoder(r)
 	decoder.KnownFields(true)
-	// Omitted fields retain defaults. Explicit nulls clear the pointers.
-	pollSeconds, timeoutMinutes := "60", "10"
-	raw := settings{PollSeconds: &pollSeconds, PlannerTimeoutMinutes: &timeoutMinutes}
+	raw := settings{PollSeconds: 60, PlannerTimeoutMinutes: 10}
 	if err := decoder.Decode(&raw); err != nil {
 		return Config{}, invalid("invalid YAML configuration, check syntax and unknown or duplicate fields")
 	}
@@ -100,15 +97,11 @@ func (s *settings) planningPolicy() (planning.Policy, error) {
 	return planning.NewPolicy(s.Label, ids)
 }
 
-func duration(value *string, field string, unit time.Duration) (time.Duration, error) {
-	if value == nil {
-		return 0, invalid(field + " cannot be null")
+func duration(count int, field string, unit time.Duration) (time.Duration, error) {
+	if count <= 0 {
+		return 0, invalid(field + " must be positive")
 	}
-	count, err := strconv.ParseInt(*value, 10, 64)
-	if err != nil || count <= 0 || strconv.FormatInt(count, 10) != *value {
-		return 0, invalid(field + " requires a positive decimal integer")
-	}
-	if count > math.MaxInt64/int64(unit) {
+	if int64(count) > math.MaxInt64/int64(unit) {
 		return 0, invalid(field + " exceeds the duration limit")
 	}
 	return time.Duration(count) * unit, nil

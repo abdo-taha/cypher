@@ -58,7 +58,7 @@ poll_seconds: 5
 func TestDecodeScalarConversions(t *testing.T) {
 	for _, label := range []string{"123", "true"} {
 		data := strings.ReplaceAll(minimal, "agent-ready", label)
-		data = strings.ReplaceAll(data, "42", "'42'") + "planner_timeout_minutes: '5'\n"
+		data = strings.ReplaceAll(data, "42", "'42'") + "planner_timeout_minutes: 5\n"
 		cfg, err := Decode(strings.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
@@ -66,6 +66,16 @@ func TestDecodeScalarConversions(t *testing.T) {
 		if cfg.Policy.Label() != label || cfg.PlannerTimeout != 5*time.Minute {
 			t.Fatalf("unexpected settings: %+v", cfg)
 		}
+	}
+}
+
+func TestDecodeNativeTimeSettings(t *testing.T) {
+	cfg, err := Decode(strings.NewReader(minimal + "poll_seconds: 1.5\nplanner_timeout_minutes: null\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PollInterval != time.Second || cfg.PlannerTimeout != 10*time.Minute {
+		t.Fatalf("unexpected settings: %+v", cfg)
 	}
 }
 
@@ -118,14 +128,13 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"invalid list", strings.ReplaceAll(minimal, "[42, 73]", "42")},
 		{"missing trusted IDs", "repository: org/project\nlabel: ready"},
 		{"null ID", strings.ReplaceAll(minimal, "73", "null")},
-		{"fractional interval", minimal + "poll_seconds: 1.5"},
-		{"explicit null timeout", minimal + "planner_timeout_minutes: null"},
+		{"quoted timeout", minimal + "planner_timeout_minutes: '5'"},
+		{"negative timeout", minimal + "planner_timeout_minutes: -1"},
 		{"duplicate ID field", minimal + "trusted_labeler_ids: [99]"},
 		{"fractional ID", strings.ReplaceAll(minimal, "42", "42.5")},
 		{"negative ID", strings.ReplaceAll(minimal, "42", "-1")},
 		{"octal ID", strings.ReplaceAll(minimal, "42", "042")},
 		{"oversized ID", strings.ReplaceAll(minimal, "42", "9223372036854775808")},
-		{"null interval", minimal + "poll_seconds: null"},
 		{"zero interval", minimal + "poll_seconds: 0"},
 		{"overflow", minimal + "planner_timeout_minutes: 9223372036854775807"},
 	} {
