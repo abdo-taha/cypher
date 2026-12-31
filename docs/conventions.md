@@ -82,3 +82,7 @@ Preserve context cancellation and deadlines. Prefer documented process exit code
 Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/github/errors.go).
 
 Test representative output formats, unknown failures and conflicting signals. Verify that error identities survive wrapping, sensitive output stays private and failed commands cannot return partial results. See the [command error tests](../internal/github/errors_test.go).
+
+## Validate configuration after decoding
+
+Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. When conversion could lose information, preserve the input until validation. For example, the [configuration loader](../internal/config/config.go) uses YAML nodes to distinguish missing fields from explicit nulls and to reject fractional account IDs before integer conversion.

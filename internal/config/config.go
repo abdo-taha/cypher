@@ -3,7 +3,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"os"
@@ -39,72 +38,71 @@ func Load(path string) (Config, error) {
 	return cfg, apperr.Wrap(err, "load "+path)
 }
 
-// Decode reads exactly one YAML mapping. Parser diagnostics can include
-// private configuration values, so only report field names or line numbers.
+// YAML tags map the fields. Nodes preserve the original types and spelling
+// until validation, so a fractional ID cannot silently become an integer.
+type settings struct {
+	Repository            yaml.Node `yaml:"repository"`
+	Label                 yaml.Node `yaml:"label"`
+	TrustedLabelerIDs     yaml.Node `yaml:"trusted_labeler_ids"`
+	PollSeconds           yaml.Node `yaml:"poll_seconds"`
+	PlannerTimeoutMinutes yaml.Node `yaml:"planner_timeout_minutes"`
+}
+
+// Decode reads a single configuration document. Parser diagnostics may
+// contain private values, so keep them out of user-facing errors.
 func Decode(r io.Reader) (Config, error) {
 	decoder := yaml.NewDecoder(r)
-	var doc yaml.Node
-	if err := decoder.Decode(&doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return Config{}, invalid("expected a YAML mapping")
+	decoder.KnownFields(true)
+	var raw settings
+	if err := decoder.Decode(&raw); err != nil {
+		return Config{}, invalid("invalid YAML configuration, check syntax and unknown or duplicate fields")
 	}
 	if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
 		return Config{}, invalid("expected a single YAML document")
 	}
-	return parseFields(doc.Content[0].Content)
-}
-
-type settings struct {
-	repository     string
-	label          string
-	ids            []int64
-	pollInterval   time.Duration
-	plannerTimeout time.Duration
-}
-
-func parseFields(nodes []*yaml.Node) (Config, error) {
-	raw := settings{pollInterval: time.Minute, plannerTimeout: 10 * time.Minute}
-	seen := make(map[string]bool)
-	for i := 0; i < len(nodes); i += 2 {
-		key, value := nodes[i], nodes[i+1]
-		if key.Kind != yaml.ScalarNode || key.Tag != "!!str" || seen[key.Value] {
-			return Config{}, invalid(fmt.Sprintf("invalid or duplicate key at line %d", key.Line))
-		}
-		seen[key.Value] = true
-		if err := raw.set(key, value); err != nil {
-			return Config{}, err
-		}
-	}
 	return raw.validate()
 }
 
-func (s *settings) set(key, value *yaml.Node) error {
-	var err error
-	switch key.Value {
-	case "repository":
-		s.repository, err = parseString(value, key.Value)
-	case "label":
-		s.label, err = parseString(value, key.Value)
-	case "trusted_labeler_ids":
-		s.ids, err = parseIDs(value)
-	case "poll_seconds":
-		s.pollInterval, err = parseDuration(value, key.Value, time.Second)
-	case "planner_timeout_minutes":
-		s.plannerTimeout, err = parseDuration(value, key.Value, time.Minute)
-	default:
-		return invalid(fmt.Sprintf("unknown configuration field at line %d", key.Line))
-	}
-	return err
-}
-
-func (s settings) validate() (Config, error) {
-	if err := github.ValidateRepository(s.repository); err != nil {
-		return Config{}, err
-	}
-	policy, err := planning.NewPolicy(s.label, s.ids)
+func (s *settings) validate() (Config, error) {
+	repository, err := parseString(&s.Repository, "repository")
 	if err != nil {
 		return Config{}, err
 	}
-	return Config{Repository: s.repository, Policy: policy, PollInterval: s.pollInterval, PlannerTimeout: s.plannerTimeout}, nil
+	if err := github.ValidateRepository(repository); err != nil {
+		return Config{}, err
+	}
+
+	policy, err := s.planningPolicy()
+	if err != nil {
+		return Config{}, err
+	}
+	interval, err := parseDuration(&s.PollSeconds, "poll_seconds", time.Second, time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+	timeout, err := parseDuration(&s.PlannerTimeoutMinutes, "planner_timeout_minutes", time.Minute, 10*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+
+	return Config{
+		Repository:     repository,
+		Policy:         policy,
+		PollInterval:   interval,
+		PlannerTimeout: timeout,
+	}, nil
+}
+
+func (s *settings) planningPolicy() (planning.Policy, error) {
+	label, err := parseString(&s.Label, "label")
+	if err != nil {
+		return planning.Policy{}, err
+	}
+	ids, err := parseIDs(&s.TrustedLabelerIDs)
+	if err != nil {
+		return planning.Policy{}, err
+	}
+	return planning.NewPolicy(label, ids)
 }
 
 func parseString(node *yaml.Node, field string) (string, error) {
@@ -129,7 +127,10 @@ func parseIDs(node *yaml.Node) ([]int64, error) {
 	return ids, nil
 }
 
-func parseDuration(node *yaml.Node, field string, unit time.Duration) (time.Duration, error) {
+func parseDuration(node *yaml.Node, field string, unit, fallback time.Duration) (time.Duration, error) {
+	if node.IsZero() {
+		return fallback, nil
+	}
 	count, err := positiveInteger(node, field)
 	if err != nil {
 		return 0, err
