@@ -8,3 +8,11 @@ func TestHasLabel(t *testing.T) {
 		t.Error("expected only current labels to match")
 	}
 }
+
+func TestRefPreservesTrackerScope(t *testing.T) {
+	i := Issue{Source: "tracker.example", ProjectID: "0012", ID: "TASK-004"}
+	want := Ref{Source: "tracker.example", ProjectID: "0012", ID: "TASK-004"}
+	if got := i.Ref(); got != want {
+		t.Fatalf("Ref() = %+v, want %+v", got, want)
+	}
+}

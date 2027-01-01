@@ -29,7 +29,7 @@ boundaries describe the target design. The current CLI and
 | Target repository | The codebase selected by configuration. Its identity includes the host installation and stable repository ID. |
 | Repository revision | The exact version of that codebase observed during capture. A branch may move after capture. |
 | Approval | A policy decision based on current issue state and a uniquely identifiable event from a trusted tracker account. |
-| Snapshot | The verified issue text, explicit acceptance criteria, approval identity, default branch and repository revision captured for planning. |
+| Snapshot | The verified issue text, explicit acceptance criteria, approval identity, target branch and repository revision captured for planning. |
 | Task | One planning run for an issue, approval event and target repository. It owns the rules for changing its state. |
 | Plan | A proposed implementation for human review. A plan grants no permission to execute changes. |
 
@@ -85,7 +85,7 @@ Introduce the boundaries in reviewable steps.
    read-only watch using local fixtures with no database or planner.
 4. Translate provider events into [common approval facts](0009-approval-events.md). Keep tests for
    revocation, ambiguous ordering, incomplete history and untrusted actors.
-5. Add capture using independent issue and repository fixtures. Recheck the
+5. Add [capture](0010-snapshot-capture.md) using independent issue and repository fixtures. Recheck the
    issue content and approval before handing a snapshot to the queue.
 
 The [watcher channel](0003-watcher-channel.md) and

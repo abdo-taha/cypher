@@ -43,7 +43,7 @@ func example() task.Snapshot {
 			ApprovalEventID: "0056",
 		},
 		Title: "Fix owner's view", Body: "line one\n'); DROP TABLE tasks; --",
-		AcceptanceCriteria: "Show all items", DefaultBranch: "main", RepositoryRevision: "rev-0012",
+		AcceptanceCriteria: "Show all items", TargetBranch: "main", RepositoryRevision: "rev-0012",
 	}
 }
 
@@ -78,10 +78,10 @@ func TestEnqueue(t *testing.T) {
 		var got task.Snapshot
 		var gotState string
 		err := db.QueryRow(`SELECT issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id,
-			title, body, acceptance_criteria, default_branch, repository_revision, state FROM tasks`).Scan(
+			title, body, acceptance_criteria, target_branch, repository_revision, state FROM tasks`).Scan(
 			&got.Key.Issue.Source, &got.Key.Issue.ProjectID, &got.Key.Issue.ID,
 			&got.Key.Repository.Source, &got.Key.Repository.ID, &got.Key.ApprovalEventID,
-			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.DefaultBranch, &got.RepositoryRevision, &gotState)
+			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.TargetBranch, &got.RepositoryRevision, &gotState)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,6 +102,7 @@ func TestEnqueue(t *testing.T) {
 	db, tasks = openTasks(t, path)
 	edited := original
 	edited.Body = "edited after approval"
+	edited.TargetBranch = "release/1.2"
 	edited.RepositoryRevision = "new-revision"
 	if created, err := tasks.Enqueue(ctx, edited); err != nil || created {
 		t.Fatalf("duplicate created=%v err=%v", created, err)

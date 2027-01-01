@@ -18,11 +18,19 @@ event, eligible := planningPolicy.Evaluate(issue)
 
 Here, `eligible` means the issue qualifies for planning. Use the returned event for deduplication only when eligibility is true. Choose boolean names that make this distinction clear.
 
+Group task operations under the [task application service](../internal/application/task/). Name the operation for what it does and what it produces.
+
+```go
+snapshot, verified, err := taskService.CaptureSnapshot(ctx, candidate)
+```
+
+The service coordinates the reads. The [domain snapshot](../internal/domain/task/snapshot.go) defines the data and validates its fields without external I/O.
+
 Let the package name supply context too. Prefer `github.Client` and `github.NewClient` over repeating the provider name. Use short, consistent receiver names such as `c` for `*Client`. Choose descriptive names for local variables when several roles are in scope.
 
 ## Keep facts, rules and actions separate
 
-- A model owns related facts. An issue carries its labels and history, including whether all pages were read.
+- A model owns related facts. Use the same [issue model](../internal/domain/issue/issue.go) for listing and capture. A listing can omit tracker scope and content. Capture calls `ReadIssue` for both, so polling needs no extra requests. Load approval history separately and record whether all pages were read.
 - A policy evaluates those facts against configuration. Keep trusted account IDs from the issue source in the planning policy and support multiple accounts through `planning.trusted_labeler_ids`.
 - The caller handles side effects such as storing a task or adding it to a queue. Evaluating the same input twice should give the same answer without starting work.
 

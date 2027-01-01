@@ -17,7 +17,7 @@ func TestSnapshotValidate(t *testing.T) {
 			Repository:      repository.Ref{Source: "code.example", ID: "project-42"},
 			ApprovalEventID: "evt-3",
 		},
-		Title: "Fix pagination", DefaultBranch: "main", RepositoryRevision: "deadbeef",
+		Title: "Fix pagination", TargetBranch: "main", RepositoryRevision: "deadbeef",
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("snapshot without optional text: %v", err)
@@ -31,7 +31,7 @@ func TestSnapshotValidate(t *testing.T) {
 		"blank issue ID":              func(s *Snapshot) { s.Key.Issue.ID = " " },
 		"blank approval event ID":     func(s *Snapshot) { s.Key.ApprovalEventID = "\t" },
 		"blank title":                 func(s *Snapshot) { s.Title = " " },
-		"missing default branch":      func(s *Snapshot) { s.DefaultBranch = "" },
+		"missing target branch":       func(s *Snapshot) { s.TargetBranch = "" },
 		"missing repository revision": func(s *Snapshot) { s.RepositoryRevision = "" },
 	} {
 		t.Run(name, func(t *testing.T) {

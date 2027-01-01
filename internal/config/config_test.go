@@ -99,7 +99,7 @@ func TestLoad(t *testing.T) {
 	_, err := Load(path)
 	requireInvalid(t, err)
 	data := `issue_source: {type: github, repository: org/project}
-repository: {type: github, name: org/code}
+repository: {type: github, name: org/code, branch: release/1.2}
 storage: {type: sqlite, path: tasks.db}
 planning:
   ready_label: "ready #1"
@@ -114,7 +114,7 @@ poll_seconds: 15
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Repository != (Repository{Type: "github", Name: "org/code"}) || cfg.Storage != (Storage{Type: "sqlite", Path: "tasks.db"}) || cfg.IssueSource.Repository != "org/project" {
+	if cfg.Repository != (Repository{Type: "github", Name: "org/code", Branch: "release/1.2"}) || cfg.Storage != (Storage{Type: "sqlite", Path: "tasks.db"}) || cfg.IssueSource.Repository != "org/project" {
 		t.Fatalf("providers: %+v", cfg)
 	}
 	if cfg.PollInterval != 15*time.Second || cfg.PlannerTimeout != 2*time.Minute || cfg.Policy.PlanningReadyLabel() != "ready #1" {
@@ -142,6 +142,8 @@ func TestInvalidConfiguration(t *testing.T) {
 		{"missing policy", "issue_source: {type: github, repository: org/project}"},
 		{"blank source type", strings.ReplaceAll(minimal, "github", "' '")},
 		{"missing repository type", minimal + "repository: {name: org/project}"},
+		{"empty target branch", minimal + "repository: {type: github, name: org/code, branch: ''}"},
+		{"blank target branch", minimal + "repository: {type: github, name: org/code, branch: ' '}"},
 		{"missing storage type", minimal + "storage: {path: tasks.db}"},
 		{"unknown nested key", minimal + "storage: {type: sqlite, secret: value}"},
 		{"missing planning ready label", strings.ReplaceAll(minimal, "ready_label: agent-ready", "")},

@@ -6,6 +6,7 @@ issue_source:
 repository:
   type: github
   name: example/project
+  # branch: release/1.2  # Omit to use the repository default.
 
 storage:
   type: sqlite

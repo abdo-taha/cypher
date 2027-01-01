@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -62,6 +63,14 @@ type issueResponse struct {
 	Labels      []labelResponse
 }
 
+func (row issueResponse) toIssue() issue.Issue {
+	current := issue.Issue{ID: strconv.Itoa(row.Number), Open: row.State == "open", PullRequest: row.PullRequest != nil}
+	for _, label := range row.Labels {
+		current.Labels = append(current.Labels, label.Name)
+	}
+	return current
+}
+
 // OpenIssues returns matching issues without history. Load ApprovalHistory
 // separately so a failed history request affects only one issue.
 func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, error) {
@@ -82,15 +91,70 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 		if row.PullRequest != nil || row.State != "open" || row.Number <= 0 {
 			continue
 		}
-		i := issue.Issue{ID: strconv.Itoa(row.Number), Open: true}
-		for _, l := range row.Labels {
-			i.Labels = append(i.Labels, l.Name)
-		}
+		i := row.toIssue()
 		if i.HasLabel(name) {
 			result = append(result, i)
 		}
 	}
 	return result, nil
+}
+
+type singleIssueResponse struct {
+	issueResponse
+	RepositoryURL string `json:"repository_url"`
+	Title         string
+	Body          json.RawMessage
+}
+
+// ReadIssue loads the issue content and tracker identity for snapshot capture.
+func (c *Client) ReadIssue(ctx context.Context, id string) (issue.Issue, error) {
+	if !validNumber(id) {
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
+	}
+	projectID, err := c.readProjectID(ctx)
+	if err != nil {
+		return issue.Issue{}, err
+	}
+	var row singleIssueResponse
+	if err := gh.Read(ctx, "repos/"+c.repository+"/issues/"+id, &row); err != nil {
+		return issue.Issue{}, apperr.Wrap(err, "read GitHub issue")
+	}
+	content, err := row.validatedContent(c.repository, id)
+	if err != nil {
+		return issue.Issue{}, err
+	}
+	current := row.toIssue()
+	current.Source = gh.Host
+	current.ProjectID = projectID
+	current.Content = content
+	return current, nil
+}
+
+func (c *Client) readProjectID(ctx context.Context) (string, error) {
+	repo, err := gh.ReadRepository(ctx, c.repository)
+	if err != nil {
+		return "", err
+	}
+	id := githubID(repo.ID)
+	if id == "" {
+		return "", apperr.New(apperrcodes.InvalidResponse, "missing GitHub issue repository ID")
+	}
+	return id, nil
+}
+
+func (row singleIssueResponse) validatedContent(repository, id string) (issue.Content, error) {
+	if githubID(int64(row.Number)) != id || !strings.EqualFold(row.RepositoryURL, "https://api.github.com/repos/"+repository) {
+		return issue.Content{}, apperr.New(apperrcodes.InvalidResponse, "unexpected GitHub issue identity")
+	}
+	if (row.State != "open" && row.State != "closed") || row.Labels == nil || strings.TrimSpace(row.Title) == "" {
+		return issue.Content{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue details")
+	}
+	// A null body represents an empty description. A missing field is incomplete.
+	var body string
+	if json.Unmarshal(row.Body, &body) != nil {
+		return issue.Content{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue body")
+	}
+	return issue.Content{Title: row.Title, Body: body}, nil
 }
 
 type eventResponse struct {
@@ -118,15 +182,19 @@ func (e eventResponse) toApprovalEvent(action approval.Action) approval.Event {
 	}
 }
 
-func (c *Client) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
+func validNumber(id string) bool {
 	number, err := strconv.Atoi(id)
-	if err != nil || number <= 0 || strconv.Itoa(number) != id {
+	return err == nil && number > 0 && strconv.Itoa(number) == id
+}
+
+func (c *Client) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
+	if !validNumber(id) {
 		return approval.History{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
 	}
-	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
+	path := fmt.Sprintf("repos/%s/issues/%s/events?per_page=100", c.repository, id)
 	data, err := c.get(ctx, path)
 	if err != nil {
-		return approval.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%d events", number))
+		return approval.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%s events", id))
 	}
 	rows, err := decodePages[eventResponse](data)
 	if err != nil {

@@ -3,7 +3,6 @@ package watcher
 
 import (
 	"context"
-	"reflect"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -18,26 +17,13 @@ type Watcher struct {
 }
 
 func New(source ports.IssueSource, policy planning.Policy) (*Watcher, error) {
-	if missingSource(source) {
+	if ports.Missing(source) {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "issue source is required")
 	}
 	if policy.PlanningReadyLabel() == "" {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "planning policy is required")
 	}
 	return &Watcher{source: source, policy: policy}, nil
-}
-
-// A ports.IssueSource interface can hold a typed nil, such as a nil *github.Client.
-func missingSource(source ports.IssueSource) bool {
-	value := reflect.ValueOf(source)
-	switch value.Kind() {
-	case reflect.Invalid:
-		return true
-	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
-		return value.IsNil()
-	default:
-		return false
-	}
 }
 
 // Watch validates the source once, then sends one result per scan starting

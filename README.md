@@ -2,7 +2,7 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — `cypher watch` reports issues eligible for planning. The internal SQLite queue can store verified snapshots. The CLI does not yet capture snapshots, open a database or call Codex.
+**Development status** — `cypher watch` reports issues eligible for planning. The internal [task service](internal/application/task/capture_snapshot.go) captures and verifies snapshots, and the SQLite queue can store them. The CLI does not yet capture snapshots, open a database or call Codex.
 
 ## Build and run
 
@@ -22,7 +22,9 @@ On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.e
 
 Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`. Set `issue_source.repository` to the GitHub repository that holds the issues and `planning.ready_label` to the approval label. Replace the blank entry in `planning.trusted_labeler_ids` with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. Keep tokens out of this file.
 
-The optional `repository` section identifies the target codebase, which may differ from the issue tracker. The optional `storage` section selects a SQLite file. Watch checks their settings locally and only contacts the issue source.
+The optional `repository` section identifies the target codebase, which may differ from the issue tracker. Set `repository.branch` to a branch name such as `release/1.2` for all issues in this configuration. Omit it to capture the repository’s default branch. If the configured branch is missing or redirects to another branch, capture fails.
+
+The optional `storage` section selects a SQLite file. Watch checks their settings locally and only contacts the issue source.
 
 ### Upgrading a flat configuration
 
