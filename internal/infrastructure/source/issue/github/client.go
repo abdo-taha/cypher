@@ -16,7 +16,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/issue"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
 type Client struct {

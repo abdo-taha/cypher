@@ -9,12 +9,12 @@ A crash between reserving an event and saving its snapshot could lose that appro
 
 ## Decision
 
-The caller verifies the snapshot and submits it to [task.Queue](../../internal/task/queue.go).
+The caller verifies the snapshot and submits it to [task.Queue](../../internal/domain/task/queue.go).
 The task package owns the queue contract, approval key and snapshot validation.
-Each backend lives under `internal/storage` and implements the same contract.
+Each backend lives under `internal/infrastructure/storage` and implements the same contract.
 The application selects the backend and passes the queue to consumers.
 
-The [SQLite adapter](../../internal/storage/sqlite/store.go) owns the schema,
+The [SQLite adapter](../../internal/infrastructure/storage/sqlite/store.go) owns the schema,
 driver and SQL statements. [ADR-0005](0005-sqlite-migrations.md) describes schema upgrades.
 SQLite stores the snapshot and initial queued state in a single insert. The primary
 key combines source, repository ID, issue ID and label event ID. The source

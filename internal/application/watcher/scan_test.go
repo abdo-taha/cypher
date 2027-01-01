@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/abdo-taha/cypher/internal/issue"
-	"github.com/abdo-taha/cypher/internal/planning"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
+	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
 type fakeSource struct {
