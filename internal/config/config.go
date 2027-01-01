@@ -15,9 +15,26 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Config contains validated settings for one repository.
+type IssueSource struct {
+	Type       string `yaml:"type"`
+	Repository string `yaml:"repository"`
+}
+
+type Repository struct {
+	Type string `yaml:"type"`
+	Name string `yaml:"name"`
+}
+
+type Storage struct {
+	Type string `yaml:"type"`
+	Path string `yaml:"path"`
+}
+
+// Config holds common settings. Bootstrap validates provider-specific options.
 type Config struct {
-	Repository     string
+	IssueSource    IssueSource
+	Repository     Repository
+	Storage        Storage
 	Policy         planning.Policy
 	PollInterval   time.Duration
 	PlannerTimeout time.Duration
@@ -38,11 +55,17 @@ func Load(path string) (Config, error) {
 }
 
 type settings struct {
-	Repository            string    `yaml:"repository"`
-	PlanningReadyLabel    string    `yaml:"planning_ready_label"`
-	TrustedLabelerIDs     []*string `yaml:"trusted_labeler_ids"`
-	PollSeconds           int       `yaml:"poll_seconds"`
-	PlannerTimeoutMinutes int       `yaml:"planner_timeout_minutes"`
+	IssueSource IssueSource      `yaml:"issue_source"`
+	Repository  *Repository      `yaml:"repository"`
+	Storage     *Storage         `yaml:"storage"`
+	Planning    planningSettings `yaml:"planning"`
+	PollSeconds int              `yaml:"poll_seconds"`
+}
+
+type planningSettings struct {
+	ReadyLabel        string    `yaml:"ready_label"`
+	TrustedLabelerIDs []*string `yaml:"trusted_labeler_ids"`
+	TimeoutMinutes    int       `yaml:"timeout_minutes"`
 }
 
 // Decode reads a single configuration document. Parser diagnostics may
@@ -50,9 +73,9 @@ type settings struct {
 func Decode(r io.Reader) (Config, error) {
 	decoder := yaml.NewDecoder(r)
 	decoder.KnownFields(true)
-	raw := settings{PollSeconds: 60, PlannerTimeoutMinutes: 10}
+	raw := settings{PollSeconds: 60, Planning: planningSettings{TimeoutMinutes: 10}}
 	if err := decoder.Decode(&raw); err != nil {
-		return Config{}, invalid("invalid YAML configuration, check syntax and unknown or duplicate fields")
+		return Config{}, invalid("invalid YAML configuration, check nested settings in cypher.example.yaml, syntax and unknown or duplicate fields")
 	}
 	if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
 		return Config{}, invalid("expected a single YAML document")
@@ -61,11 +84,25 @@ func Decode(r io.Reader) (Config, error) {
 }
 
 func (s *settings) validate() (Config, error) {
-	if strings.TrimSpace(s.Repository) == "" {
-		return Config{}, invalid("repository is required")
+	if strings.TrimSpace(s.IssueSource.Type) == "" {
+		return Config{}, invalid("issue_source.type is required")
+	}
+	var target Repository
+	if s.Repository != nil {
+		if strings.TrimSpace(s.Repository.Type) == "" {
+			return Config{}, invalid("repository.type is required")
+		}
+		target = *s.Repository
+	}
+	var storage Storage
+	if s.Storage != nil {
+		if strings.TrimSpace(s.Storage.Type) == "" {
+			return Config{}, invalid("storage.type is required")
+		}
+		storage = *s.Storage
 	}
 
-	policy, err := s.planningPolicy()
+	policy, err := s.Planning.policy()
 	if err != nil {
 		return Config{}, err
 	}
@@ -73,20 +110,22 @@ func (s *settings) validate() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	timeout, err := duration(s.PlannerTimeoutMinutes, "planner_timeout_minutes", time.Minute)
+	timeout, err := duration(s.Planning.TimeoutMinutes, "planning.timeout_minutes", time.Minute)
 	if err != nil {
 		return Config{}, err
 	}
 
 	return Config{
-		Repository:     s.Repository,
+		IssueSource:    s.IssueSource,
+		Repository:     target,
+		Storage:        storage,
 		Policy:         policy,
 		PollInterval:   interval,
 		PlannerTimeout: timeout,
 	}, nil
 }
 
-func (s *settings) planningPolicy() (planning.Policy, error) {
+func (s *planningSettings) policy() (planning.Policy, error) {
 	ids := make([]string, len(s.TrustedLabelerIDs))
 	for i, id := range s.TrustedLabelerIDs {
 		if id == nil {
@@ -94,7 +133,7 @@ func (s *settings) planningPolicy() (planning.Policy, error) {
 		}
 		ids[i] = *id
 	}
-	return planning.NewPolicy(s.PlanningReadyLabel, ids)
+	return planning.NewPolicy(s.ReadyLabel, ids)
 }
 
 func duration(count int, field string, unit time.Duration) (time.Duration, error) {

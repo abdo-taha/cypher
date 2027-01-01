@@ -4,8 +4,8 @@
 
 ## Context
 
-Today the [watch command](../../cmd/cypher/watch.go) builds a GitHub client
-from one repository setting. That repository supplies the issues and is
+Originally the [watch command](../../cmd/cypher/watch.go) built a GitHub client
+from one repository setting. That repository supplied the issues and was
 implicitly the target for planning. The original queue schema stored one source and one repository ID.
 
 Consider a team that tracks work in ClickUp and keeps code on GitHub. The
@@ -54,7 +54,7 @@ Follow the [dependency rules](../conventions.md#keep-provider-selection-at-start
 For example, watching requires issue reads and approval history. It can run
 without opening SQLite or validating a code checkout. Capture also needs a
 repository reader. A GitHub client may implement both roles, each configured
-independently. Bootstrap rejects unsupported providers with
+independently. [ADR-0007](0007-provider-bootstrap.md) describes provider selection. Bootstrap rejects unsupported providers with
 `InvalidConfiguration` before starting work.
 
 ### Identity and persistence

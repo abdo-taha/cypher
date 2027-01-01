@@ -20,7 +20,21 @@ On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.e
 
 ## Prepare a configuration
 
-Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`, set the repository to `owner/name`, set `planning_ready_label` to the label that marks issues ready for planning and replace the placeholder ID with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. The placeholder is invalid by design. Keep tokens out of this file.
+Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`. Set `issue_source.repository` to the GitHub repository that holds the issues and `planning.ready_label` to the approval label. Replace the blank entry in `planning.trusted_labeler_ids` with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. Keep tokens out of this file.
+
+The optional `repository` section identifies the target codebase, which may differ from the issue tracker. The optional `storage` section selects a SQLite file. Watch checks their settings locally and only contacts the issue source.
+
+### Upgrading a flat configuration
+
+The old flat format is no longer accepted. Start from the example and set `issue_source.type` to `github`. Move the old values as follows.
+
+| Previous key | New key |
+| --- | --- |
+| `repository` | `issue_source.repository` and, if targeting the same codebase, `repository.name` with `repository.type: github` |
+| `planning_ready_label` | `planning.ready_label` |
+| `trusted_labeler_ids` | `planning.trusted_labeler_ids` |
+| `planner_timeout_minutes` | `planning.timeout_minutes` |
+| `poll_seconds` | `poll_seconds` |
 
 ## Watch a repository
 

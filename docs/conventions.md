@@ -23,7 +23,7 @@ Let the package name supply context too. Prefer `github.Client` and `github.NewC
 ## Keep facts, rules and actions separate
 
 - A model owns related facts. An issue carries its labels and history, including whether all pages were read.
-- A policy evaluates those facts against configuration. Keep trusted account IDs from the issue source in the planning policy and support multiple accounts through `trusted_labeler_ids`.
+- A policy evaluates those facts against configuration. Keep trusted account IDs from the issue source in the planning policy and support multiple accounts through `planning.trusted_labeler_ids`.
 - The caller handles side effects such as storing a task or adding it to a queue. Evaluating the same input twice should give the same answer without starting work.
 
 [ADR-0001](decisions/0001-separate-planning-policy.md) explains why the order of these operations matters.
@@ -42,7 +42,7 @@ Group related validation checks in a named helper so callers can follow the main
 
 Prefer a helper when its name clarifies a step. In [the issue model](../internal/domain/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
 
-Name helpers for the behavior callers rely on. In the [GitHub client](../internal/infrastructure/source/issue/github/client.go), `isValidRepository` names a validation rule and `fetchAllPages` makes the pagination guarantee explicit.
+Name helpers for the behavior callers rely on. In the [GitHub integration](../internal/infrastructure/integration/github/api.go), `ValidRepository` names a validation rule and `FetchAllPages` makes the pagination guarantee explicit.
 
 ## Map API responses inside the integration package
 
@@ -73,7 +73,7 @@ Apply these rules as packages move under [ADR-0006](decisions/0006-domain-bounda
 - Application packages import the domain and accept small interfaces. Infrastructure implements those interfaces using domain values. Keep concrete adapter imports out of application packages.
 - Bootstrap reads validated settings and wires the adapters needed by the command. Keep provider selection out of the watcher and planning policy. Each adapter validates its own settings.
 
-For example, pass an issue source to `watcher.New(source, policy)`. A separate repository reader can serve capture, even when the issue tracker and code host use different accounts. This lets watcher tests run with a fake issue source alone.
+For example, [bootstrap](../internal/bootstrap/providers.go) selects the issue source for `watcher.New(providers.Issues, cfg.Policy)`. Configure providers without I/O and defer repository resolution and opening storage until a command needs them. A separate repository reader can serve capture, even when the issue tracker and code host use different accounts. This lets watcher tests run with a fake issue source alone.
 
 ## Define external dependencies through interfaces first
 
@@ -91,7 +91,7 @@ Use typed constants from `apperrcodes`, for example `apperr.New(apperrcodes.Inva
 
 Preserve context cancellation and deadlines. Prefer documented process exit codes or structured response fields. When a CLI only exposes an HTTP status through diagnostics, isolate that parsing in the adapter and provide a safe fallback. Keep raw output and credentials out of returned errors.
 
-Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/infrastructure/source/issue/github/errors.go).
+Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/infrastructure/integration/github/errors.go).
 
 Test representative output formats, unknown failures and conflicting signals. Verify that error identities survive wrapping, sensitive output stays private and failed commands cannot return partial results. See the [command error tests](../internal/infrastructure/source/issue/github/errors_test.go).
 
@@ -101,7 +101,7 @@ Use struct tags for automatic field mapping. Keep decoded settings separate from
 
 Treat issue, repository and approval event identifiers as opaque strings in the domain, application and storage adapters. Keep the tracker scope in [issue.Ref](../internal/domain/issue/issue.go) separate from the target [repository.Ref](../internal/domain/repository/ref.go). Reject blank IDs and preserve all other values exactly. For example, `0012` and `12` can identify different repositories, so converting them to integers could suppress a valid task.
 
-Keep source-specific validation in the adapter. The configuration loader requires a nonblank repository identifier and preserves it unchanged. [github.NewClient](../internal/infrastructure/source/issue/github/client.go) enforces GitHub’s `owner/name` format before making any requests.
+Keep source-specific validation in the adapter. The configuration loader validates provider type fields and preserves repository identifiers unchanged. [github.NewClient](../internal/infrastructure/source/issue/github/client.go) enforces GitHub’s `owner/name` format before making any requests.
 
 ## Let each CLI command parse its own arguments
 
