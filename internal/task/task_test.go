@@ -10,16 +10,18 @@ import (
 
 func TestSnapshotValidate(t *testing.T) {
 	valid := Snapshot{
-		Key:   Key{RepositoryID: 1, IssueNumber: 2, LabelEventID: 3},
+		Key:   Key{Source: "tracker.example", RepositoryID: "project-42", IssueID: "PROJ-2", LabelEventID: "evt-3"},
 		Title: "Fix pagination", DefaultBranch: "main", CommitSHA: "deadbeef",
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("snapshot without optional text: %v", err)
 	}
 	for name, invalidate := range map[string]func(*Snapshot){
-		"missing repository ID":  func(s *Snapshot) { s.Key.RepositoryID = 0 },
-		"negative issue number":  func(s *Snapshot) { s.Key.IssueNumber = -1 },
-		"missing label event ID": func(s *Snapshot) { s.Key.LabelEventID = 0 },
+		"blank source":           func(s *Snapshot) { s.Key.Source = " " },
+		"missing repository ID":  func(s *Snapshot) { s.Key.RepositoryID = "" },
+		"blank repository ID":    func(s *Snapshot) { s.Key.RepositoryID = " \t\n" },
+		"blank issue ID":         func(s *Snapshot) { s.Key.IssueID = " " },
+		"blank label event ID":   func(s *Snapshot) { s.Key.LabelEventID = "\t" },
 		"blank title":            func(s *Snapshot) { s.Title = " " },
 		"missing default branch": func(s *Snapshot) { s.DefaultBranch = "" },
 		"missing commit SHA":     func(s *Snapshot) { s.CommitSHA = "" },

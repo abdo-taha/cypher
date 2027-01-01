@@ -10,9 +10,10 @@ import (
 
 // Key identifies one approval, even if the repository is renamed.
 type Key struct {
-	RepositoryID int64
-	IssueNumber  int
-	LabelEventID int64
+	Source       string // Stable provider or installation identifier.
+	RepositoryID string
+	IssueID      string
+	LabelEventID string
 }
 
 // Snapshot holds the issue text and repository revision verified at capture.
@@ -27,7 +28,8 @@ type Snapshot struct {
 
 // Validate checks required fields before storage. The caller verifies approval.
 func (s Snapshot) Validate() error {
-	if s.Key.RepositoryID <= 0 || s.Key.IssueNumber <= 0 || s.Key.LabelEventID <= 0 ||
+	if strings.TrimSpace(s.Key.Source) == "" || strings.TrimSpace(s.Key.RepositoryID) == "" ||
+		strings.TrimSpace(s.Key.IssueID) == "" || strings.TrimSpace(s.Key.LabelEventID) == "" ||
 		strings.TrimSpace(s.Title) == "" || strings.TrimSpace(s.DefaultBranch) == "" ||
 		strings.TrimSpace(s.CommitSHA) == "" {
 		return apperr.New(apperrcodes.InvalidConfiguration, "incomplete task snapshot")

@@ -17,7 +17,9 @@ The application selects the backend and passes the queue to consumers.
 The [SQLite adapter](../../internal/storage/sqlite/store.go) owns the schema,
 driver and SQL statements.
 SQLite stores the snapshot and initial queued state in a single insert. The primary
-key combines repository ID, issue number and label event ID. Only a conflict on
+key combines source, repository ID, issue ID and label event ID. The source
+identifies the provider or installation so identical IDs from different sources
+can coexist. Store all four fields as text and compare them exactly. Only a conflict on
 that key is a successful no-op. The first snapshot and its state stay unchanged.
 
 Use `modernc.org/sqlite` so the store and its file-backed tests run without cgo.

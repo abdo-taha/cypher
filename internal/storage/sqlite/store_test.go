@@ -29,7 +29,7 @@ func openStore(t *testing.T, path string) (*sql.DB, *Store) {
 
 func example() task.Snapshot {
 	return task.Snapshot{
-		Key:   task.Key{RepositoryID: 12, IssueNumber: 34, LabelEventID: 56},
+		Key:   task.Key{Source: "tracker.example", RepositoryID: "0012", IssueID: "0034", LabelEventID: "0056"},
 		Title: "Fix owner's view", Body: "line one\n'); DROP TABLE tasks; --",
 		AcceptanceCriteria: "Show all items", DefaultBranch: "main", CommitSHA: "deadbeef",
 	}
@@ -65,9 +65,9 @@ func TestEnqueue(t *testing.T) {
 		}
 		var got task.Snapshot
 		var gotState string
-		err := db.QueryRow(`SELECT repository_id, issue_number, label_event_id,
+		err := db.QueryRow(`SELECT source, repository_id, issue_id, label_event_id,
 			title, body, acceptance_criteria, default_branch, commit_sha, state FROM tasks`).Scan(
-			&got.Key.RepositoryID, &got.Key.IssueNumber, &got.Key.LabelEventID,
+			&got.Key.Source, &got.Key.RepositoryID, &got.Key.IssueID, &got.Key.LabelEventID,
 			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.DefaultBranch, &got.CommitSHA, &gotState)
 		if err != nil {
 			t.Fatal(err)
@@ -94,16 +94,24 @@ func TestEnqueue(t *testing.T) {
 	}
 	check("AwaitingApproval")
 
-	for _, key := range []task.Key{
-		{RepositoryID: 13, IssueNumber: 34, LabelEventID: 56},
-		{RepositoryID: 12, IssueNumber: 35, LabelEventID: 56},
-		{RepositoryID: 12, IssueNumber: 34, LabelEventID: 57},
+	for name, change := range map[string]func(*task.Key){
+		"different source":         func(k *task.Key) { k.Source = "other.example" },
+		"repository leading zeros": func(k *task.Key) { k.RepositoryID = "12" },
+		"issue leading zeros":      func(k *task.Key) { k.IssueID = "34" },
+		"event leading zeros":      func(k *task.Key) { k.LabelEventID = "56" },
+		"uppercase issue":          func(k *task.Key) { k.IssueID = "PROJ-34" },
+		"lowercase issue":          func(k *task.Key) { k.IssueID = "proj-34" },
+		"nonnumeric repository":    func(k *task.Key) { k.RepositoryID = "project-a" },
+		"nonnumeric event":         func(k *task.Key) { k.LabelEventID = "evt-56" },
 	} {
-		edited.Key = key
-		edited.Body, edited.AcceptanceCriteria = "", ""
-		if created, err := store.Enqueue(ctx, edited); err != nil || !created {
-			t.Fatalf("key=%+v created=%v err=%v", key, created, err)
-		}
+		t.Run(name, func(t *testing.T) {
+			edited := original
+			change(&edited.Key)
+			edited.Body, edited.AcceptanceCriteria = "", ""
+			if created, err := store.Enqueue(ctx, edited); err != nil || !created {
+				t.Fatalf("key=%+v created=%v err=%v", edited.Key, created, err)
+			}
+		})
 	}
 }
 

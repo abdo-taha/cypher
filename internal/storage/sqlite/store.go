@@ -14,23 +14,24 @@ import (
 )
 
 const schema = `CREATE TABLE IF NOT EXISTS tasks (
-	repository_id INTEGER NOT NULL CHECK (repository_id > 0),
-	issue_number INTEGER NOT NULL CHECK (issue_number > 0),
-	label_event_id INTEGER NOT NULL CHECK (label_event_id > 0),
+	source TEXT NOT NULL CHECK (trim(source) <> ''),
+	repository_id TEXT NOT NULL CHECK (trim(repository_id) <> ''),
+	issue_id TEXT NOT NULL CHECK (trim(issue_id) <> ''),
+	label_event_id TEXT NOT NULL CHECK (trim(label_event_id) <> ''),
 	title TEXT NOT NULL,
 	body TEXT NOT NULL,
 	acceptance_criteria TEXT NOT NULL,
 	default_branch TEXT NOT NULL,
 	commit_sha TEXT NOT NULL,
 	state TEXT NOT NULL,
-	PRIMARY KEY (repository_id, issue_number, label_event_id)
+	PRIMARY KEY (source, repository_id, issue_id, label_event_id)
 )`
 
 const enqueue = `INSERT INTO tasks (
-	repository_id, issue_number, label_event_id, title, body,
+	source, repository_id, issue_id, label_event_id, title, body,
 	acceptance_criteria, default_branch, commit_sha, state
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
-ON CONFLICT (repository_id, issue_number, label_event_id) DO NOTHING`
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
+ON CONFLICT (source, repository_id, issue_id, label_event_id) DO NOTHING`
 
 type Store struct {
 	db *sql.DB
@@ -59,7 +60,7 @@ func (s *Store) Enqueue(ctx context.Context, snapshot task.Snapshot) (bool, erro
 	}
 
 	key := snapshot.Key
-	result, err := s.db.ExecContext(ctx, enqueue, key.RepositoryID, key.IssueNumber, key.LabelEventID,
+	result, err := s.db.ExecContext(ctx, enqueue, key.Source, key.RepositoryID, key.IssueID, key.LabelEventID,
 		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.CommitSHA)
 	if err != nil {
 		return false, storageError(err, "could not queue task")
