@@ -8,9 +8,9 @@ One issue's label history may be unavailable while another issue qualifies for p
 
 ## Decision
 
-[Scan](../../internal/watcher/scan.go) performs a single synchronous pass. Its result carries eligible issue numbers and approval events alongside any errors. A failed listing produces an error and no candidates. A failed history lookup affects only that issue.
+[Scan](../../internal/application/watcher/scan.go) performs a single synchronous pass. Its result carries eligible issue numbers and approval events alongside any errors. A failed listing produces an error and no candidates. A failed history lookup affects only that issue.
 
-[Watch](../../internal/watcher/watcher.go) validates access before starting one polling goroutine. It scans immediately, then on each ticker interval. It sends one result per completed scan on an unbuffered, receive-only channel. The caller handles both fields even when the error is non-nil. The caller cancels the context on early exit. The producer stops its ticker and closes the channel.
+[Watch](../../internal/application/watcher/watcher.go) validates access before starting one polling goroutine. It scans immediately, then on each ticker interval. It sends one result per completed scan on an unbuffered, receive-only channel. The caller handles both fields even when the error is non-nil. The caller cancels the context on early exit. The producer stops its ticker and closes the channel.
 
 ## Consequences
 

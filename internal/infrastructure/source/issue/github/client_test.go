@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/abdo-taha/cypher/internal/planning"
-	"github.com/abdo-taha/cypher/internal/watcher"
+	"github.com/abdo-taha/cypher/internal/application/watcher"
+	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
 const added = `[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:00:00Z"}]`

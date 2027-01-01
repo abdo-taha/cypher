@@ -32,17 +32,17 @@ Let the package name supply context too. Prefer `github.Client` and `github.NewC
 
 Give policies and configuration objects ownership of their data. Keep mutable fields private and copy caller-owned slices and maps in the constructor. Copy nested mutable values too when needed. Avoid returning references to internal collections. Consumers should be able to share the constructed value without remembering to clone it.
 
-For example, [planning.NewPolicy](../internal/planning/policy.go) copies the trusted IDs and exposes only the label and eligibility decision. Test that changing the original slice cannot change authorization. Keep zero values safe where practical. An empty policy grants no approvals.
+For example, [planning.NewPolicy](../internal/domain/planning/policy.go) copies the trusted IDs and exposes only the label and eligibility decision. Test that changing the original slice cannot change authorization. Keep zero values safe where practical. An empty policy grants no approvals.
 
 Validate required configuration and dependencies in constructors before starting I/O or goroutines. Return `apperrcodes.InvalidConfiguration` for invalid input. Keep ordinary business decisions separate. For example, a missing trust list is a configuration error, while an untrusted actor simply fails the eligibility check.
 
 ## Extract helpers around distinct questions
 
-Group related validation checks in a named helper so callers can follow the main operation. For example, [Watch](../internal/watcher/watcher.go) calls `validateStartup` before creating a channel or starting a goroutine. Check local inputs and cancellation before making external requests.
+Group related validation checks in a named helper so callers can follow the main operation. For example, [Watch](../internal/application/watcher/watcher.go) calls `validateStartup` before creating a channel or starting a goroutine. Check local inputs and cancellation before making external requests.
 
-Prefer a helper when its name clarifies a step. In [the issue model](../internal/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
+Prefer a helper when its name clarifies a step. In [the issue model](../internal/domain/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
 
-Name helpers for the behavior callers rely on. In the [GitHub client](../internal/github/client.go), `isValidRepository` names a validation rule and `fetchAllPages` makes the pagination guarantee explicit.
+Name helpers for the behavior callers rely on. In the [GitHub client](../internal/infrastructure/source/issue/github/client.go), `isValidRepository` names a validation rule and `fetchAllPages` makes the pagination guarantee explicit.
 
 ## Map API responses inside the integration package
 
@@ -58,12 +58,12 @@ history.Events = append(history.Events, row.toLabelEvent())
 
 Use table-driven tests for variations of one rule. Give each case a name that identifies the scenario.
 
-- [Issue tests](../internal/issue/issue_test.go) cover event ordering, absent data and conflicting timestamps.
-- [Policy tests](../internal/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
+- [Issue tests](../internal/domain/issue/issue_test.go) cover event ordering, absent data and conflicting timestamps.
+- [Policy tests](../internal/domain/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
 
 When a case crosses both boundaries, verify each result. For example, a removal should be discoverable in history and should block planning.
 
-For paginated reads, test a valid empty array, an empty response and a failure after a valid page. Only mark history complete when every page succeeds. The [GitHub tests](../internal/github/client_test.go) also check that a later removal invalidates an earlier approval.
+For paginated reads, test a valid empty array, an empty response and a failure after a valid page. Only mark history complete when every page succeeds. The [GitHub tests](../internal/infrastructure/source/issue/github/client_test.go) also check that a later removal invalidates an earlier approval.
 
 ## Keep provider selection at startup
 
@@ -79,9 +79,9 @@ For example, pass an issue source to `watcher.New(source, policy)`. A separate r
 
 Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.
 
-For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
+For example, [watcher.IssueSource](../internal/application/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/infrastructure/source/issue/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
 
-Keep storage details inside the backend adapter. For example, the [SQLite adapter](../internal/storage/sqlite/store.go) implements [task.Queue](../internal/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
+Keep storage details inside the backend adapter. For example, the [SQLite adapter](../internal/infrastructure/storage/sqlite/store.go) implements [task.Queue](../internal/domain/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
 
 ## Classify external errors at the integration boundary
 
@@ -91,17 +91,17 @@ Use typed constants from `apperrcodes`, for example `apperr.New(apperrcodes.Inva
 
 Preserve context cancellation and deadlines. Prefer documented process exit codes or structured response fields. When a CLI only exposes an HTTP status through diagnostics, isolate that parsing in the adapter and provide a safe fallback. Keep raw output and credentials out of returned errors.
 
-Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/github/errors.go).
+Preserve uncertainty. For example, GitHub can return 403 for insufficient permissions or rate limiting, and 404 for a missing or hidden repository. See the [GitHub error mapping](../internal/infrastructure/source/issue/github/errors.go).
 
-Test representative output formats, unknown failures and conflicting signals. Verify that error identities survive wrapping, sensitive output stays private and failed commands cannot return partial results. See the [command error tests](../internal/github/errors_test.go).
+Test representative output formats, unknown failures and conflicting signals. Verify that error identities survive wrapping, sensitive output stays private and failed commands cannot return partial results. See the [command error tests](../internal/infrastructure/source/issue/github/errors_test.go).
 
 ## Validate configuration after decoding
 
-Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. Use native Go fields and validate values after decoding. For example, the [configuration loader](../internal/config/config.go) reads account IDs as text. The [planning policy](../internal/planning/policy.go) rejects blank IDs and compares the remaining strings exactly. Each source adapter handles its own ID format.
+Use struct tags for automatic field mapping. Keep decoded settings separate from validated configuration. Use native Go fields and validate values after decoding. For example, the [configuration loader](../internal/config/config.go) reads account IDs as text. The [planning policy](../internal/domain/planning/policy.go) rejects blank IDs and compares the remaining strings exactly. Each source adapter handles its own ID format.
 
-Treat the source, repository ID, issue ID and label event ID as opaque strings throughout the [task model](../internal/task/task.go) and storage adapters. Reject blank IDs and preserve all other values exactly. For example, `0012` and `12` can identify different repositories, so converting them to integers could suppress a valid task.
+Treat the source, repository ID, issue ID and label event ID as opaque strings throughout the [task model](../internal/domain/task/task.go) and storage adapters. Reject blank IDs and preserve all other values exactly. For example, `0012` and `12` can identify different repositories, so converting them to integers could suppress a valid task.
 
-Keep source-specific validation in the adapter. The configuration loader requires a nonblank repository identifier and preserves it unchanged. [github.NewClient](../internal/github/client.go) enforces GitHub’s `owner/name` format before making any requests.
+Keep source-specific validation in the adapter. The configuration loader requires a nonblank repository identifier and preserves it unchanged. [github.NewClient](../internal/infrastructure/source/issue/github/client.go) enforces GitHub’s `owner/name` format before making any requests.
 
 ## Let each CLI command parse its own arguments
 
