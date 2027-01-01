@@ -13,20 +13,6 @@ import (
 	"github.com/abdo-taha/cypher/internal/task"
 )
 
-const schema = `CREATE TABLE IF NOT EXISTS tasks (
-	source TEXT NOT NULL CHECK (trim(source) <> ''),
-	repository_id TEXT NOT NULL CHECK (trim(repository_id) <> ''),
-	issue_id TEXT NOT NULL CHECK (trim(issue_id) <> ''),
-	label_event_id TEXT NOT NULL CHECK (trim(label_event_id) <> ''),
-	title TEXT NOT NULL,
-	body TEXT NOT NULL,
-	acceptance_criteria TEXT NOT NULL,
-	default_branch TEXT NOT NULL,
-	repository_revision TEXT NOT NULL,
-	state TEXT NOT NULL,
-	PRIMARY KEY (source, repository_id, issue_id, label_event_id)
-)`
-
 const enqueue = `INSERT INTO tasks (
 	source, repository_id, issue_id, label_event_id, title, body,
 	acceptance_criteria, default_branch, repository_revision, state
@@ -39,15 +25,15 @@ type Store struct {
 
 var _ task.Queue = (*Store)(nil)
 
-// New initializes the schema. The caller owns the SQLite database and closes it.
+// New applies pending migrations. The caller owns the SQLite database and closes it.
 // For concurrent writers, set a busy timeout on each connection when opening
 // the database, for example sql.Open("sqlite", "tasks.db?_pragma=busy_timeout(5000)").
 func New(ctx context.Context, db *sql.DB) (*Store, error) {
 	if db == nil {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "task database is required")
 	}
-	if _, err := db.ExecContext(ctx, schema); err != nil {
-		return nil, storageError(err, "could not initialize task storage")
+	if err := migrate(ctx, db, migrations); err != nil {
+		return nil, err
 	}
 	return &Store{db: db}, nil
 }

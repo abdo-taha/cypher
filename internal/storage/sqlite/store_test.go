@@ -13,13 +13,19 @@ import (
 	"github.com/abdo-taha/cypher/internal/task"
 )
 
-func openStore(t *testing.T, path string) (*sql.DB, *Store) {
+func openDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func openStore(t *testing.T, path string) (*sql.DB, *Store) {
+	t.Helper()
+	db := openDB(t, path)
 	store, err := New(context.Background(), db)
 	if err != nil {
 		t.Fatal(err)

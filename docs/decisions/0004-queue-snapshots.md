@@ -15,7 +15,7 @@ Each backend lives under `internal/storage` and implements the same contract.
 The application selects the backend and passes the queue to consumers.
 
 The [SQLite adapter](../../internal/storage/sqlite/store.go) owns the schema,
-driver and SQL statements.
+driver and SQL statements. [ADR-0005](0005-sqlite-migrations.md) describes schema upgrades.
 SQLite stores the snapshot and initial queued state in a single insert. The primary
 key combines source, repository ID, issue ID and label event ID. The source
 identifies the provider or installation so identical IDs from different sources

@@ -59,7 +59,7 @@ go test ./...
 go vet ./...
 ```
 
-The [SQLite queue](docs/decisions/0004-queue-snapshots.md) tests use temporary database files and the same pure Go SQLite driver as the store. They run without Python, a C compiler or a separate SQLite installation.
+The store applies [embedded SQLite migrations](docs/decisions/0005-sqlite-migrations.md) when it opens. The [SQLite queue](docs/decisions/0004-queue-snapshots.md) tests use temporary database files and the same pure Go SQLite driver as the store. They run without Python, a C compiler or a separate SQLite installation.
 
 Read the [contribution guide](CONTRIBUTING.md) and [engineering conventions](docs/conventions.md). The [architecture decisions](docs/decisions/) explain how Cypher separates issue history, planning policy and error handling.
 
