@@ -53,6 +53,7 @@ esac
 	t.Setenv("BRANCH", branch)
 	cfg := watchConfig()
 	cfg.Repository = config.Repository{Type: "github", Name: "code/target"}
+	cfg.Storage = config.Storage{Type: "sqlite", Path: filepath.Join(dir, "tasks.db")}
 	p, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +71,12 @@ esac
 	if scan.Err != nil || len(scan.Candidates) != 1 {
 		t.Fatalf("scan=%+v", scan)
 	}
-	taskService, err := taskapp.New(p.Issues, p.Repository, policy)
+	storage, err := p.Storage.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	taskService, err := taskapp.New(p.Issues, p.Repository, policy, storage.Tasks())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +89,26 @@ esac
 	if err != nil || !verified || got != want {
 		t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
 	}
+	t.Run("queue verified candidate", func(t *testing.T) {
+		for _, tc := range []struct {
+			body string
+			want taskapp.EnqueueResult
+		}{
+			{details, taskapp.Queued},
+			{details, taskapp.Duplicate},
+			{strings.Replace(details, "- pass", "- changed", 1), taskapp.ReapprovalRequired},
+		} {
+			t.Setenv("DETAILS", tc.body)
+			result, err := taskService.Enqueue(ctx, scan.Candidates[0])
+			if err != nil || result != tc.want {
+				t.Fatalf("got %q err=%v want %q", result, err, tc.want)
+			}
+		}
+		saved, err := storage.Tasks().Snapshot(ctx, want.Key)
+		if err != nil || saved != want {
+			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+	})
 	for _, tc := range []struct {
 		name, branch, reply string
 		code                apperrcodes.Code
@@ -99,7 +125,7 @@ esac
 			if err != nil {
 				t.Fatal(err)
 			}
-			service, err := taskapp.New(providers.Issues, providers.Repository, policy)
+			service, err := taskapp.New(providers.Issues, providers.Repository, policy, storage.Tasks())
 			if err != nil {
 				t.Fatal(err)
 			}

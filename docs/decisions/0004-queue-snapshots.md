@@ -29,6 +29,6 @@ storage failure and does not indicate a duplicate.
 ## Consequences
 
 A new label application can queue a new run. A duplicate tells the caller only
-that the key exists. The caller must compare saved content before deciding whether
-reapproval is required. The watcher has no database dependency. The application
-will open and close the database when capture is connected.
+that the key exists. The [task service](0011-enqueue-candidates.md) compares
+saved content to determine whether reapproval is required. The watcher has no
+database dependency. The command owns the database lifetime.

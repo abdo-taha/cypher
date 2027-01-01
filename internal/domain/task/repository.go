@@ -8,4 +8,8 @@ import "context"
 // (false, nil) for an existing key and preserves its snapshot and state.
 type Repository interface {
 	Enqueue(ctx context.Context, snapshot Snapshot) (created bool, err error)
+
+	// Snapshot returns the original snapshot for an existing key in any state.
+	// A missing or unreadable snapshot is an error.
+	Snapshot(ctx context.Context, key Key) (Snapshot, error)
 }

@@ -44,3 +44,27 @@ func TestSnapshotValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestSameIssueContent(t *testing.T) {
+	original := Snapshot{Title: "Title", Body: "Body", AcceptanceCriteria: "- pass", TargetBranch: "main", RepositoryRevision: "rev-1"}
+	for _, tc := range []struct {
+		name   string
+		change func(*Snapshot)
+		same   bool
+	}{
+		{"same", func(*Snapshot) {}, true},
+		{"title", func(s *Snapshot) { s.Title = "title" }, false},
+		{"body whitespace", func(s *Snapshot) { s.Body += " " }, false},
+		{"criteria", func(s *Snapshot) { s.AcceptanceCriteria = "" }, false},
+		{"branch", func(s *Snapshot) { s.TargetBranch = "next" }, true},
+		{"revision", func(s *Snapshot) { s.RepositoryRevision = "rev-2" }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			other := original
+			tc.change(&other)
+			if original.SameIssueContent(other) != tc.same {
+				t.Fatalf("expected same=%v", tc.same)
+			}
+		})
+	}
+}

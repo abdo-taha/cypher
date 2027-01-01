@@ -91,7 +91,7 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 				tc.change(r)
 				return repository.Revision{Ref: ref, TargetBranch: "stable", ID: "rev-001"}, nil
 			})
-			s, err := New(r, repo, policy)
+			s, err := New(r, repo, policy, &fakeTasks{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +119,7 @@ func TestRejectBeforeTargetRead(t *testing.T) {
 		t.Fatal("unexpected target read")
 		return repository.Revision{}, nil
 	})
-	s, err := New(r, repo, policy)
+	s, err := New(r, repo, policy, &fakeTasks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,16 +138,16 @@ func TestReaderFailures(t *testing.T) {
 	r, candidate, policy := fixture(t)
 	failed := errors.New("target unavailable")
 	repo := target(func() (repository.Revision, error) { return repository.Revision{}, failed })
-	if _, err := New((*tracker)(nil), repo, policy); err == nil {
+	if _, err := New((*tracker)(nil), repo, policy, &fakeTasks{}); err == nil {
 		t.Fatal("accepted nil tracker")
 	}
-	if _, err := New(r, target(nil), policy); err == nil {
+	if _, err := New(r, target(nil), policy, &fakeTasks{}); err == nil {
 		t.Fatal("accepted nil target")
 	}
-	if _, err := New(r, repo, planning.Policy{}); err == nil {
+	if _, err := New(r, repo, planning.Policy{}, &fakeTasks{}); err == nil {
 		t.Fatal("accepted empty policy")
 	}
-	s, err := New(r, repo, policy)
+	s, err := New(r, repo, policy, &fakeTasks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestCanceledDuringRevisionRead(t *testing.T) {
 		cancel()
 		return repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "sha-01"}, nil
 	})
-	s, err := New(r, repo, policy)
+	s, err := New(r, repo, policy, &fakeTasks{})
 	if err != nil {
 		t.Fatal(err)
 	}

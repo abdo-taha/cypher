@@ -108,6 +108,10 @@ func TestEnqueue(t *testing.T) {
 		t.Fatalf("duplicate created=%v err=%v", created, err)
 	}
 	check("AwaitingApproval")
+	saved, err := tasks.Snapshot(ctx, original.Key)
+	if err != nil || saved != original {
+		t.Fatalf("reopened snapshot=%+v err=%v", saved, err)
+	}
 
 	for name, change := range map[string]func(*task.Key){
 		"different repository source": func(k *task.Key) { k.Repository.Source = "other.example" },
@@ -124,9 +128,17 @@ func TestEnqueue(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			edited := original
 			change(&edited.Key)
+			var failure *apperr.Error
+			if got, err := tasks.Snapshot(ctx, edited.Key); got != (task.Snapshot{}) || !errors.As(err, &failure) || failure.Code != apperrcodes.StorageFailed {
+				t.Fatalf("missing key returned %+v err=%v", got, err)
+			}
+			edited.Title = name
 			edited.Body, edited.AcceptanceCriteria = "", ""
 			if created, err := tasks.Enqueue(ctx, edited); err != nil || !created {
 				t.Fatalf("key=%+v created=%v err=%v", edited.Key, created, err)
+			}
+			if got, err := tasks.Snapshot(ctx, edited.Key); err != nil || got != edited {
+				t.Fatalf("got %+v err=%v want %+v", got, err, edited)
 			}
 		})
 	}
@@ -175,5 +187,29 @@ func TestRejectedInsertDoesNotReserveKey(t *testing.T) {
 	}
 	if created, err := tasks.Enqueue(ctx, example()); !created || err != nil {
 		t.Fatalf("retry created=%v err=%v", created, err)
+	}
+}
+
+func TestSnapshotFailures(t *testing.T) {
+	ctx := context.Background()
+	db, tasks := openTasks(t, filepath.Join(t.TempDir(), "tasks.db"))
+	original := example()
+	if created, err := tasks.Enqueue(ctx, original); err != nil || !created {
+		t.Fatalf("created=%v err=%v", created, err)
+	}
+	var failure *apperr.Error
+	if got, err := tasks.Snapshot(ctx, task.Key{}); got != (task.Snapshot{}) || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidConfiguration {
+		t.Fatalf("invalid key returned %+v err=%v", got, err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if got, err := tasks.Snapshot(canceled, original.Key); got != (task.Snapshot{}) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled lookup returned %+v err=%v", got, err)
+	}
+	if _, err := db.Exec("UPDATE tasks SET target_branch = ''"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := tasks.Snapshot(ctx, original.Key); got != (task.Snapshot{}) || !errors.As(err, &failure) || failure.Code != apperrcodes.StorageFailed {
+		t.Fatalf("invalid row returned %+v err=%v", got, err)
 	}
 }
