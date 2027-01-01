@@ -1,3 +1,4 @@
+// Package watcher polls an issue source for planning candidates.
 package watcher
 
 import (
@@ -7,15 +8,16 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/application/ports"
 	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
 type Watcher struct {
-	source Source
+	source ports.IssueSource
 	policy planning.Policy
 }
 
-func New(source Source, policy planning.Policy) (*Watcher, error) {
+func New(source ports.IssueSource, policy planning.Policy) (*Watcher, error) {
 	if missingSource(source) {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "issue source is required")
 	}
@@ -25,8 +27,8 @@ func New(source Source, policy planning.Policy) (*Watcher, error) {
 	return &Watcher{source: source, policy: policy}, nil
 }
 
-// A Source interface can hold a typed nil, such as a nil *github.Client.
-func missingSource(source Source) bool {
+// A ports.IssueSource interface can hold a typed nil, such as a nil *github.Client.
+func missingSource(source ports.IssueSource) bool {
 	value := reflect.ValueOf(source)
 	switch value.Kind() {
 	case reflect.Invalid:

@@ -8,6 +8,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/application/ports"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
@@ -148,7 +149,7 @@ func waitForClose(t *testing.T, results <-chan ScanResult) {
 	}
 }
 
-func testWatcher(t *testing.T, source Source) *Watcher {
+func testWatcher(t *testing.T, source ports.IssueSource) *Watcher {
 	t.Helper()
 	policy, err := planning.NewPolicy("ready", []string{"42"})
 	if err != nil {
@@ -168,7 +169,7 @@ func TestNewRejectsInvalidDependencies(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		name   string
-		source Source
+		source ports.IssueSource
 		policy planning.Policy
 	}{
 		{"missing source", nil, policy},
@@ -187,7 +188,7 @@ func TestNewRejectsInvalidDependencies(t *testing.T) {
 
 func TestNewAcceptsValueSourceWithoutIO(t *testing.T) {
 	source := &fakeSource{}
-	testWatcher(t, struct{ Source }{source})
+	testWatcher(t, struct{ ports.IssueSource }{source})
 	if source.validations != 0 {
 		t.Fatal("constructor validated the remote source before Watch")
 	}

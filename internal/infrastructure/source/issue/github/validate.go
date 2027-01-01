@@ -2,12 +2,11 @@ package github
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"strings"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	gh "github.com/abdo-taha/cypher/internal/infrastructure/integration/github"
 )
 
 // Validate verifies the GitHub CLI session and read access to this repository.
@@ -24,7 +23,7 @@ func (c *Client) Validate(ctx context.Context) error {
 
 func (c *Client) checkAuthentication(ctx context.Context) error {
 	var user struct{ Login string }
-	if err := probe(ctx, "user", &user); err != nil {
+	if err := gh.Read(ctx, "user", &user); err != nil {
 		return apperr.Wrap(err, "check GitHub authentication")
 	}
 	if user.Login == "" {
@@ -34,18 +33,12 @@ func (c *Client) checkAuthentication(ctx context.Context) error {
 }
 
 func (c *Client) checkRepositoryAccess(ctx context.Context) error {
-	var repo struct {
-		FullName  string `json:"full_name"`
-		HasIssues *bool  `json:"has_issues"`
+	repo, err := gh.ReadRepository(ctx, c.repository)
+	if err != nil {
+		return err
 	}
-	if err := probe(ctx, "repos/"+c.repository, &repo); err != nil {
-		return apperr.Wrap(err, "check repository "+c.repository)
-	}
-	if repo.FullName == "" || repo.HasIssues == nil {
+	if repo.HasIssues == nil {
 		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("incomplete repository metadata for %s", c.repository))
-	}
-	if !strings.EqualFold(repo.FullName, c.repository) {
-		return apperr.New(apperrcodes.InvalidConfiguration, fmt.Sprintf("repository %s resolved to a different repository, check owner/name", c.repository))
 	}
 	if !*repo.HasIssues {
 		return apperr.New(apperrcodes.InvalidConfiguration, fmt.Sprintf("issues are disabled for %s", c.repository))
@@ -55,22 +48,11 @@ func (c *Client) checkRepositoryAccess(ctx context.Context) error {
 
 func (c *Client) checkIssueAccess(ctx context.Context) error {
 	var issues []struct{}
-	if err := probe(ctx, "repos/"+c.repository+"/issues?per_page=1", &issues); err != nil {
+	if err := gh.Read(ctx, "repos/"+c.repository+"/issues?per_page=1", &issues); err != nil {
 		return apperr.Wrap(err, "check issue read access for "+c.repository)
 	}
 	if issues == nil {
 		return apperr.New(apperrcodes.InvalidResponse, fmt.Sprintf("invalid issue list for %s", c.repository))
-	}
-	return nil
-}
-
-func probe(ctx context.Context, path string, target any) error {
-	data, err := runAPI(ctx, path)
-	if err != nil {
-		return err
-	}
-	if json.Unmarshal(data, target) != nil {
-		return apperr.New(apperrcodes.InvalidResponse, "invalid GitHub response")
 	}
 	return nil
 }

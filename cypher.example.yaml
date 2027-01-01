@@ -1,7 +1,20 @@
-# Replace the repository and trusted account IDs before use.
-repository: example/project
-planning_ready_label: agent-ready
-trusted_labeler_ids:
-  - "" # Replace this blank value with your numeric GitHub user ID.
+# Replace the example repositories and trusted account ID before use.
+issue_source:
+  type: github
+  repository: example/project
+
+repository:
+  type: github
+  name: example/project
+
+storage:
+  type: sqlite
+  path: .cypher/cypher.db
+
+planning:
+  ready_label: agent-ready
+  trusted_labeler_ids:
+    - "" # Replace this blank value with your numeric GitHub user ID.
+  timeout_minutes: 10
+
 poll_seconds: 60
-planner_timeout_minutes: 10

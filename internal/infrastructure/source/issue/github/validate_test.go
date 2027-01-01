@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/application/watcher"
+	"github.com/abdo-taha/cypher/internal/application/ports"
 )
 
 func TestValidateMissingCLI(t *testing.T) {
@@ -19,7 +19,7 @@ func TestValidateMissingCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var validator watcher.SourceValidator = client
+	var validator ports.SourceValidator = client
 	if err := validator.Validate(context.Background()); !hasCode(err, apperrcodes.DependencyMissing) {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -54,7 +54,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	var validator watcher.SourceValidator = client
+	var validator ports.SourceValidator = client
 	const user = `{"login":"another-account"}`
 	const repo = `{"full_name":"Org/Project","has_issues":true}`
 	tests := []struct {

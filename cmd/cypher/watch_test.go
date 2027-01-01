@@ -12,9 +12,10 @@ import (
 	"time"
 )
 
-const settings = `repository: example/project
-planning_ready_label: ready
-trusted_labeler_ids: ["42"]
+const settings = `issue_source: {type: github, repository: example/project}
+planning:
+  ready_label: ready
+  trusted_labeler_ids: ["42"]
 poll_seconds: 30
 `
 
@@ -67,6 +68,9 @@ func TestWatchStartupFailure(t *testing.T) {
 	for _, tc := range []struct{ name, config, want string }{
 		{"missing config", "", "configuration file not found"},
 		{"invalid repository", strings.Replace(settings, "example/project", "project", 1), "owner/name"},
+		{"unsupported source", strings.Replace(settings, "github", "unknown", 1), "unsupported issue_source.type"},
+		{"unsupported repository", settings + "repository: {type: unknown, name: org/repo}", "unsupported repository.type"},
+		{"unsupported storage", settings + "storage: {type: unknown}", "unsupported storage.type"},
 		{"missing gh", settings, "missing from PATH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,7 +95,9 @@ func TestWatchPartialScan(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	path := filepath.Join(dir, "cypher.yaml")
-	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
+	database := filepath.Join(dir, "tasks.db")
+	data := settings + "repository: {type: github, name: other/target}\nstorage: {type: sqlite, path: '" + database + "'}\n"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
 	const gh = `#!/bin/sh
@@ -105,19 +111,26 @@ case "$path" in
     {"number":2,"state":"open","labels":[{"name":"ready"}],"body":"private"}]' ;;
   */1/events*) echo "private" >&2; exit 1 ;;
   */2/events*) echo '[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"ready"},"created_at":"2026-01-01T10:00:00Z"}]' ;;
-  *) exit 1 ;;
+  *) echo unexpected >> "$REQUEST_LOG"; exit 1 ;;
 esac
 `
 	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0700); err != nil {
 		t.Fatal(err)
 	}
 
+	log := filepath.Join(dir, "unexpected")
+	t.Setenv("REQUEST_LOG", log)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var out bytes.Buffer
 	diagnostics := &cancelWriter{cancel: cancel}
 	if err := watch(ctx, path, &out, diagnostics); err != nil {
 		t.Fatal(err)
+	}
+	for _, file := range []string{database, log} {
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Fatalf("unexpected watch side effect at %s: %v", file, err)
+		}
 	}
 	want := "Watching example/project\nPlanning label: \"ready\"\nPoll interval: 30s\nIssue #2 eligible for planning\nStopping Cypher...\n"
 	if out.String() != want || !strings.Contains(diagnostics.buf.String(), "issue #1") || strings.Contains(diagnostics.buf.String(), "private") {

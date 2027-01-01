@@ -8,15 +8,13 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os/exec"
-	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
+	gh "github.com/abdo-taha/cypher/internal/infrastructure/integration/github"
 )
 
 type Client struct {
@@ -24,36 +22,11 @@ type Client struct {
 	get        func(context.Context, string) ([]byte, error)
 }
 
-var repositoryName = regexp.MustCompile("^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$")
-
-func isValidRepository(repository string) bool {
-	return repositoryName.MatchString(repository) &&
-		!strings.HasSuffix(repository, "/.") &&
-		!strings.HasSuffix(repository, "/..")
-}
-
 func NewClient(repository string) (*Client, error) {
-	if !isValidRepository(repository) {
+	if !gh.ValidRepository(repository) {
 		return nil, apperr.New(apperrcodes.InvalidConfiguration, "expected a GitHub repository in owner/name format")
 	}
-	return &Client{repository: repository, get: fetchAllPages}, nil
-}
-
-func fetchAllPages(ctx context.Context, path string) ([]byte, error) {
-	return runAPI(ctx, "--paginate", path)
-}
-
-func runAPI(ctx context.Context, args ...string) ([]byte, error) {
-	args = append([]string{"api", "--hostname", "github.com", "--method", "GET"}, args...)
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	data, err := cmd.Output()
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if err != nil {
-		return nil, commandError(err)
-	}
-	return data, nil
+	return &Client{repository: repository, get: gh.FetchAllPages}, nil
 }
 
 // gh api --paginate may emit one JSON array per page.
