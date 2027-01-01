@@ -22,8 +22,13 @@ poll_seconds: 30
 func TestRunWatchHelp(t *testing.T) {
 	var out, diagnostics bytes.Buffer
 	err := runWatch([]string{"-h"}, &out, &diagnostics)
-	if err != nil || diagnostics.Len() != 0 || !strings.Contains(out.String(), "--config PATH") || !strings.Contains(out.String(), "cypher.yaml") {
+	if err != nil || diagnostics.Len() != 0 {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out.String(), diagnostics.String(), err)
+	}
+	for _, want := range []string{"--enqueue", "--config PATH", "cypher.yaml"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in help %q", want, out.String())
+		}
 	}
 }
 
@@ -80,7 +85,7 @@ func TestWatchStartupFailure(t *testing.T) {
 				}
 			}
 			var out bytes.Buffer
-			err := watch(context.Background(), path, &out, io.Discard)
+			err := watch(context.Background(), watchOptions{path: path}, &out, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || out.Len() != 0 {
 				t.Fatalf("stdout=%q err=%v", out.String(), err)
 			}
@@ -124,7 +129,7 @@ esac
 	defer cancel()
 	var out bytes.Buffer
 	diagnostics := &cancelWriter{cancel: cancel}
-	if err := watch(ctx, path, &out, diagnostics); err != nil {
+	if err := watch(ctx, watchOptions{path: path}, &out, diagnostics); err != nil {
 		t.Fatal(err)
 	}
 	for _, file := range []string{database, log} {
@@ -142,9 +147,12 @@ esac
 type cancelWriter struct {
 	buf    bytes.Buffer
 	cancel context.CancelFunc
+	after  string
 }
 
 func (w *cancelWriter) Write(p []byte) (int, error) {
-	w.cancel()
+	if bytes.Contains(p, []byte(w.after)) {
+		w.cancel()
+	}
 	return w.buf.Write(p)
 }

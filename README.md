@@ -2,7 +2,7 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — `cypher watch` reports issues eligible for planning. The internal [task service](internal/application/task/enqueue.go) can queue verified snapshots in SQLite and [detect edits that require fresh approval](docs/decisions/0011-enqueue-candidates.md). The CLI does not yet capture snapshots, open a database or call Codex.
+**Development status** — `cypher watch` reports eligible issues. Add [`--enqueue`](#queue-verified-tasks) to save verified snapshots in SQLite. Planning is still under development.
 
 ## Build and run
 
@@ -24,7 +24,7 @@ Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`. Set `issue_sou
 
 The optional `repository` section identifies the target codebase, which may differ from the issue tracker. Set `repository.branch` to a branch name such as `release/1.2` for all issues in this configuration. Omit it to capture the repository’s default branch. If the configured branch is missing or redirects to another branch, capture fails.
 
-The optional `storage` section selects a SQLite file. Watch checks their settings locally and only contacts the issue source.
+The `storage` section selects a SQLite file. Plain `watch` checks any supplied settings locally and contacts only the issue source. The `--enqueue` option requires both `repository` and `storage`.
 
 ### Upgrading a flat configuration
 
@@ -54,7 +54,26 @@ Run `cypher watch --help` to see watch options. Use `--config` to select another
 
 Cypher validates access, scans immediately and repeats every `poll_seconds` (60 seconds by default). Press Ctrl+C to stop.
 
-Eligible issue numbers appear on standard output and may repeat on each scan. Startup failures stop the command. During polling, errors go to standard error and Cypher continues reporting eligible issues and polling. The command only reads GitHub data. It does not store tasks or call Codex.
+Eligible issue numbers appear on standard output and may repeat on each scan. Startup failures stop the command. During polling, errors go to standard error and Cypher continues reporting eligible issues and polling. By default the command leaves storage unopened.
+
+### Queue verified tasks
+
+Configure the target repository and SQLite file in [cypher.yaml](cypher.example.yaml). Use a GitHub account that can read both the issue tracker and the target repository.
+
+```sh
+./cypher watch --enqueue
+```
+
+Cypher opens the database once, applying migrations as needed. It saves issue text and the exact target revision locally, so choose a private storage path. Both watch modes use read-only GitHub requests and neither calls Codex.
+
+| Output | Meaning |
+| --- | --- |
+| `Issue #42 QUEUED` | Cypher saved a verified snapshot and queued a new task. |
+| `Issue #42 DUPLICATE` | The same approval and issue content are already recorded for this target. |
+| `Issue #42 SKIPPED` | The candidate failed verification, for example because the issue closed during capture. |
+| `Issue #42 REAPPROVAL_REQUIRED` | The issue text changed since it was saved. A trusted account must remove and reapply the label to queue a new task. |
+
+A repeat scan or restart preserves the first snapshot and task state. Changing only the branch or revision cannot queue another task for that approval. See [enqueue outcomes](docs/decisions/0011-enqueue-candidates.md).
 
 ## Planned workflow for v0.0.1
 

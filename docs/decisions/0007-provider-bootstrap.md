@@ -21,7 +21,7 @@ unsupported providers before starting external work.
 Bootstrap supplies implementations for configured providers and returns
 configuration errors on use for omitted providers. The storage contract exposes domain repositories and owns their lifetime as described in [ADR-0008](0008-task-repository.md).
 
-Watch uses the issue source alone. The `RepositorySource` interface exposes
+By default, watch uses the issue source alone. [Watch with `--enqueue`](0012-watch-enqueue.md) also uses the target and storage. The `RepositorySource` interface exposes
 `providers.Repository.Resolve(ctx)` to resolve the target by its
 stable repository ID even when that repository has issues disabled. Both
 GitHub adapters use the same [read-only CLI integration](../../internal/infrastructure/integration/github/api.go).
