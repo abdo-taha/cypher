@@ -7,12 +7,6 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
 
-const enqueue = `INSERT INTO tasks (
-	issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
-	acceptance_criteria, target_branch, repository_revision, state
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
-ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
-
 // TaskRepository persists tasks using the database's connection pool.
 type TaskRepository struct {
 	db *sql.DB
@@ -27,8 +21,13 @@ func (r *TaskRepository) Enqueue(ctx context.Context, snapshot task.Snapshot) (b
 		return false, err
 	}
 
+	const query = `INSERT INTO tasks (
+			issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
+			acceptance_criteria, target_branch, repository_revision, state
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
+		ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
 	key := snapshot.Key
-	result, err := r.db.ExecContext(ctx, enqueue,
+	result, err := r.db.ExecContext(ctx, query,
 		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
 		key.Repository.Source, key.Repository.ID, key.ApprovalEventID,
 		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.TargetBranch, snapshot.RepositoryRevision)
@@ -40,4 +39,27 @@ func (r *TaskRepository) Enqueue(ctx context.Context, snapshot task.Snapshot) (b
 		return false, storageError(err, "could not confirm task insertion")
 	}
 	return rows == 1, nil
+}
+
+// Snapshot reads the immutable input even after the task leaves the queue.
+func (r *TaskRepository) Snapshot(ctx context.Context, key task.Key) (task.Snapshot, error) {
+	if err := key.Validate(); err != nil {
+		return task.Snapshot{}, err
+	}
+	const query = `SELECT title, body, acceptance_criteria, target_branch, repository_revision
+		FROM tasks
+		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
+		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?`
+	snapshot := task.Snapshot{Key: key}
+	err := r.db.QueryRowContext(ctx, query,
+		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
+		key.Repository.Source, key.Repository.ID, key.ApprovalEventID).Scan(
+		&snapshot.Title, &snapshot.Body, &snapshot.AcceptanceCriteria, &snapshot.TargetBranch, &snapshot.RepositoryRevision)
+	if err != nil {
+		return task.Snapshot{}, storageError(err, "could not read task snapshot")
+	}
+	if err := snapshot.Validate(); err != nil {
+		return task.Snapshot{}, storageError(err, "invalid stored task snapshot")
+	}
+	return snapshot, nil
 }

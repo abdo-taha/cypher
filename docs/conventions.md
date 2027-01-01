@@ -96,6 +96,8 @@ Define a repository per aggregate root as persistence needs arise. Give services
 
 Keep storage details inside the backend adapter. For example, the [SQLite adapter](../internal/infrastructure/storage/sqlite/task_repository.go) implements [task.Repository](../internal/domain/task/repository.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the repository contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
 
+Keep SQL used by a single method inside that method. For example, `TaskRepository.Enqueue` and `TaskRepository.Snapshot` each define a local `const query` so reviewers can compare the placeholders with the arguments at the call site.
+
 ## Classify external errors at the integration boundary
 
 Translate provider failures to [application errors](../internal/apperr/error.go) with a stable, provider-independent code and a safe message. Use `apperr.Wrap(err, operation)` to add context to safe errors while preserving their codes. Inspect the code through `errors.As` and use `errors.Is` for cancellation, deadlines and safe underlying causes.

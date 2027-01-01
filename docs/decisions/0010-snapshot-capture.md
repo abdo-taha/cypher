@@ -31,9 +31,8 @@ the body and are covered by the content recheck.
 ## Consequences
 
 A stale candidate yields no snapshot. A read failure yields an error and no
-snapshot. A new approval requires its own candidate. The caller can submit
-a verified snapshot to the task repository. The task service leaves storage and
-planning to the caller, and watch remains read-only.
+snapshot. A new approval requires its own candidate. The [enqueue operation](0011-enqueue-candidates.md)
+submits verified snapshots to the task repository. Watch remains read-only.
 
 Keep the target branch and revision on the snapshot, outside the
 [task key](0004-queue-snapshots.md). Retargeting an existing approval cannot
