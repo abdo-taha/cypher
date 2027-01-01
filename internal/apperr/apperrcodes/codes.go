@@ -14,4 +14,5 @@ const (
 	DependencyMissing      Code = "DEPENDENCY_MISSING"
 	InvalidResponse        Code = "INVALID_RESPONSE"
 	RequestFailed          Code = "REQUEST_FAILED"
+	StorageFailed          Code = "STORAGE_FAILED"
 )

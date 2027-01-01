@@ -1,0 +1,11 @@
+package task
+
+import "context"
+
+// Queue atomically records a verified snapshot and its initial queued state.
+// Implementations validate the snapshot and create at most one task per Key,
+// including across concurrent submissions and restarts. Enqueue returns
+// (false, nil) for an existing key and preserves its snapshot and state.
+type Queue interface {
+	Enqueue(ctx context.Context, snapshot Snapshot) (created bool, err error)
+}
