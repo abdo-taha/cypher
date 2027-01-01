@@ -71,6 +71,8 @@ Before implementing an external integration, define the smallest interface the c
 
 For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
 
+Keep storage adapters under `internal/storage/<backend>`. For example, the [SQLite adapter](../internal/storage/sqlite/store.go) implements [task.Queue](../internal/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
+
 ## Classify external errors at the integration boundary
 
 Translate provider failures to [application errors](../internal/apperr/error.go) with a stable, provider-independent code and a safe message. Use `apperr.Wrap(err, operation)` to add context to safe errors while preserving their codes. Inspect the code through `errors.As` and use `errors.Is` for cancellation, deadlines and safe underlying causes.

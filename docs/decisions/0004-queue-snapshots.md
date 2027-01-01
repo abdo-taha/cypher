@@ -9,7 +9,13 @@ A crash between reserving an event and saving its snapshot could lose that appro
 
 ## Decision
 
-The caller verifies the snapshot and submits it to [task.Queue](../../internal/task/task.go).
+The caller verifies the snapshot and submits it to [task.Queue](../../internal/task/queue.go).
+The task package owns the queue contract, approval key and snapshot validation.
+Each backend lives under `internal/storage` and implements the same contract.
+The application selects the backend and passes the queue to consumers.
+
+The [SQLite adapter](../../internal/storage/sqlite/store.go) owns the schema,
+driver and SQL statements.
 SQLite stores the snapshot and initial queued state in a single insert. The primary
 key combines repository ID, issue number and label event ID. Only a conflict on
 that key is a successful no-op. The first snapshot and its state stay unchanged.

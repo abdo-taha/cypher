@@ -113,22 +113,11 @@ func TestStoreErrors(t *testing.T) {
 		t.Fatal("accepted a nil database")
 	}
 	db, store := openStore(t, filepath.Join(t.TempDir(), "tasks.db"))
-	for name, invalidate := range map[string]func(*task.Snapshot){
-		"missing repository ID":  func(s *task.Snapshot) { s.Key.RepositoryID = 0 },
-		"negative issue number":  func(s *task.Snapshot) { s.Key.IssueNumber = -1 },
-		"missing label event ID": func(s *task.Snapshot) { s.Key.LabelEventID = 0 },
-		"blank title":            func(s *task.Snapshot) { s.Title = " " },
-		"missing default branch": func(s *task.Snapshot) { s.DefaultBranch = "" },
-		"missing commit SHA":     func(s *task.Snapshot) { s.CommitSHA = "" },
-	} {
-		t.Run(name, func(t *testing.T) {
-			s := example()
-			invalidate(&s)
-			var appErr *apperr.Error
-			if created, err := store.Enqueue(ctx, s); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.InvalidConfiguration {
-				t.Fatalf("invalid snapshot created=%v err=%v", created, err)
-			}
-		})
+	invalid := example()
+	invalid.Title = " "
+	var appErr *apperr.Error
+	if created, err := store.Enqueue(ctx, invalid); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.InvalidConfiguration {
+		t.Fatalf("invalid snapshot created=%v err=%v", created, err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
@@ -138,7 +127,6 @@ func TestStoreErrors(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	var appErr *apperr.Error
 	if created, err := store.Enqueue(ctx, example()); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
 		t.Fatalf("closed database created=%v err=%v", created, err)
 	}

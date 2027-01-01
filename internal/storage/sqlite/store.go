@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 
 	_ "modernc.org/sqlite" // Register the sqlite driver for database/sql.
 
@@ -55,13 +54,11 @@ func New(ctx context.Context, db *sql.DB) (*Store, error) {
 // Enqueue saves the key and snapshot in one atomic statement. A duplicate
 // cannot overwrite the original content or reset a task's state.
 func (s *Store) Enqueue(ctx context.Context, snapshot task.Snapshot) (bool, error) {
-	key := snapshot.Key
-	if key.RepositoryID <= 0 || key.IssueNumber <= 0 || key.LabelEventID <= 0 ||
-		strings.TrimSpace(snapshot.Title) == "" || strings.TrimSpace(snapshot.DefaultBranch) == "" ||
-		strings.TrimSpace(snapshot.CommitSHA) == "" {
-		return false, apperr.New(apperrcodes.InvalidConfiguration, "incomplete task snapshot")
+	if err := snapshot.Validate(); err != nil {
+		return false, err
 	}
 
+	key := snapshot.Key
 	result, err := s.db.ExecContext(ctx, enqueue, key.RepositoryID, key.IssueNumber, key.LabelEventID,
 		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.CommitSHA)
 	if err != nil {

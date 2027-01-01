@@ -1,7 +1,12 @@
 // Package task describes the input to a planning run.
 package task
 
-import "context"
+import (
+	"strings"
+
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+)
 
 // Key identifies one approval, even if the repository is renamed.
 type Key struct {
@@ -20,8 +25,12 @@ type Snapshot struct {
 	CommitSHA          string
 }
 
-// Queue records a verified snapshot once. Enqueue returns false with no
-// error when the approval already exists, preserving the original snapshot.
-type Queue interface {
-	Enqueue(ctx context.Context, snapshot Snapshot) (created bool, err error)
+// Validate checks required fields before storage. The caller verifies approval.
+func (s Snapshot) Validate() error {
+	if s.Key.RepositoryID <= 0 || s.Key.IssueNumber <= 0 || s.Key.LabelEventID <= 0 ||
+		strings.TrimSpace(s.Title) == "" || strings.TrimSpace(s.DefaultBranch) == "" ||
+		strings.TrimSpace(s.CommitSHA) == "" {
+		return apperr.New(apperrcodes.InvalidConfiguration, "incomplete task snapshot")
+	}
+	return nil
 }
