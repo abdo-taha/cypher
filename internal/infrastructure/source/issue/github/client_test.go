@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/abdo-taha/cypher/internal/apperr"
+	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/application/ports"
 	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
@@ -21,6 +23,38 @@ func TestMissingActorHasNoID(t *testing.T) {
 	event := eventResponse{}.toApprovalEvent(approval.Applied)
 	if event.ActorID != "" {
 		t.Fatalf("missing actor mapped to %q", event.ActorID)
+	}
+}
+
+func TestValidatedContent(t *testing.T) {
+	row := singleIssueResponse{
+		issueResponse: issueResponse{Number: 7, State: "closed", Labels: []labelResponse{}},
+		RepositoryURL: "https://api.github.com/repos/Example/Project",
+		Title:         "Task", Body: []byte("null"),
+	}
+	got, err := row.validatedContent("example/project", "7")
+	if err != nil || got != (issue.Content{Title: "Task"}) {
+		t.Fatalf("null body: got %+v err=%v", got, err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		change func(*singleIssueResponse)
+	}{
+		{"unknown state", func(r *singleIssueResponse) { r.State = "unknown" }},
+		{"missing labels", func(r *singleIssueResponse) { r.Labels = nil }},
+		{"blank title", func(r *singleIssueResponse) { r.Title = "  " }},
+		{"non-text body", func(r *singleIssueResponse) { r.Body = []byte("{}") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			invalid := row
+			tc.change(&invalid)
+			content, err := invalid.validatedContent("example/project", "7")
+			var failure *apperr.Error
+			if content != (issue.Content{}) || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidResponse {
+				t.Fatalf("got %+v err=%v", content, err)
+			}
+		})
 	}
 }
 
