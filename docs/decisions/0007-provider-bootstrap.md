@@ -27,10 +27,16 @@ Watch uses the issue source alone. The `RepositorySource` interface exposes
 stable repository ID even when that repository has issues disabled. Both
 GitHub adapters use the same [read-only CLI integration](../../internal/infrastructure/integration/github/api.go).
 
-The `StorageProvider` interface exposes `providers.Storage.Open(ctx)`. The [SQLite opener](../../internal/infrastructure/storage/sqlite/open.go)
+Create one `Providers` per command and defer `providers.Close()` until all
+consumers have stopped. The first successful `providers.Queue(ctx)` opens
+storage through the private `ports.StorageProvider`. Subsequent calls share
+that handle. Services receive only `task.Queue`. A failed open can be retried.
+Closing unused providers performs no storage I/O.
+
+The [SQLite opener](../../internal/infrastructure/storage/sqlite/open.go)
 creates the parent directory, configures the connection pool and runs
 [migrations](0005-sqlite-migrations.md). It closes the handle on startup
-failure. On success the caller closes the returned storage. Tests and callers
+failure. On success bootstrap owns the handle until command shutdown. Tests and callers
 that inject a database through `sqlite.New` retain ownership of that handle.
 
 ## Consequences

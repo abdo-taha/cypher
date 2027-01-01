@@ -58,7 +58,7 @@ func TestWatchOnly(t *testing.T) {
 		t.Fatalf("missing repository returned %+v", ref)
 	}
 	requireInvalid(t, err)
-	db, err := p.Storage.Open(context.Background())
+	db, err := p.Queue(context.Background())
 	if db != nil {
 		t.Fatal("missing storage returned a queue")
 	}
@@ -100,20 +100,48 @@ func TestStorageOpensOnDemand(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if db, err := p.Storage.Open(ctx); !errors.Is(err, context.Canceled) || db != nil {
+	if db, err := p.Queue(ctx); !errors.Is(err, context.Canceled) || db != nil {
 		t.Fatalf("canceled open=%v err=%v", db, err)
 	}
 	if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
 		t.Fatalf("unexpected directory: %v", err)
 	}
-	db, err := p.Storage.Open(context.Background())
+	db, err := p.Queue(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Close(); err != nil {
+	again, err := p.Queue(context.Background())
+	if err != nil || again != db {
+		t.Fatalf("queue was not reused: %v", err)
+	}
+	if err := p.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRetryStorageAfterFailedOpen(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "queue")
+	cfg := watchConfig()
+	cfg.Storage = config.Storage{Type: "sqlite", Path: filepath.Join(dir, "tasks.db")}
+	p, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	// A regular file blocking the directory makes SQLite initialization fail.
+	if err := os.WriteFile(dir, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := p.Queue(context.Background()); q != nil || err == nil {
+		t.Fatalf("expected failed open, got queue=%v err=%v", q, err)
+	}
+	if err := os.Rename(dir, dir+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := p.Queue(context.Background()); err != nil || q == nil {
+		t.Fatalf("retry queue=%v err=%v", q, err)
 	}
 }
