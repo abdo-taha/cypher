@@ -75,8 +75,6 @@ Apply these rules as packages move under [ADR-0006](decisions/0006-domain-bounda
 
 For example, [bootstrap](../internal/bootstrap/providers.go) selects the issue source for `watcher.New(providers.Issues, cfg.Policy)`. Configure providers without I/O and defer repository resolution and opening storage until a command needs them. A separate repository reader can serve capture, even when the issue tracker and code host use different accounts. This lets watcher tests run with a fake issue source alone.
 
-Create one set of providers per command. When persistence is needed, obtain the queue once with `providers.Queue(ctx)` and pass it to services. The command defers `providers.Close()` until its workers stop. This avoids reopening a connection pool and checking migrations on every poll. See [ADR-0007](decisions/0007-provider-bootstrap.md).
-
 ## Define external dependencies through interfaces first
 
 Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.

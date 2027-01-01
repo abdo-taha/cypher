@@ -46,7 +46,7 @@ func runWatch(args []string, stdout, stderr io.Writer) error {
 	return err
 }
 
-func watch(ctx context.Context, path string, stdout, stderr io.Writer) (err error) {
+func watch(ctx context.Context, path string, stdout, stderr io.Writer) error {
 	cfg, err := config.Load(path)
 	if err != nil {
 		return err
@@ -55,11 +55,6 @@ func watch(ctx context.Context, path string, stdout, stderr io.Writer) (err erro
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if closeErr := providers.Close(); closeErr != nil {
-			err = errors.Join(err, closeErr)
-		}
-	}()
 	monitor, err := watcher.New(providers.Issues, cfg.Policy)
 	if err != nil {
 		return err
