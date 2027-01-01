@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
@@ -96,6 +97,41 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 		}
 	}
 	return result, nil
+}
+
+type singleIssueResponse struct {
+	issueResponse
+	RepositoryURL string `json:"repository_url"`
+	Title         string
+	Body          json.RawMessage
+}
+
+// ReadIssue loads the issue content and tracker identity for snapshot capture.
+func (c *Client) ReadIssue(ctx context.Context, id string) (issue.Issue, error) {
+	if !validNumber(id) {
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
+	}
+	repo, err := gh.ReadRepository(ctx, c.repository)
+	if err != nil {
+		return issue.Issue{}, err
+	}
+	if repo.ID <= 0 {
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidResponse, "missing GitHub issue repository ID")
+	}
+	var row singleIssueResponse
+	if err := gh.Read(ctx, "repos/"+c.repository+"/issues/"+id, &row); err != nil {
+		return issue.Issue{}, apperr.Wrap(err, "read GitHub issue")
+	}
+	var body string
+	if githubID(int64(row.Number)) != id || !strings.EqualFold(row.RepositoryURL, "https://api.github.com/repos/"+c.repository) ||
+		(row.State != "open" && row.State != "closed") || row.Labels == nil || strings.TrimSpace(row.Title) == "" || json.Unmarshal(row.Body, &body) != nil {
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue details")
+	}
+	current := row.toIssue()
+	current.Source = gh.Host
+	current.ProjectID = githubID(repo.ID)
+	current.Content = issue.Content{Title: row.Title, Body: body, AcceptanceCriteria: acceptanceCriteria(body)}
+	return current, nil
 }
 
 type eventResponse struct {
