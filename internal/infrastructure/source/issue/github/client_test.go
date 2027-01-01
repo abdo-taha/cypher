@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/abdo-taha/cypher/internal/application/ports"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
 	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
@@ -16,7 +18,7 @@ const added = `[{"event":"labeled","id":11,"actor":{"id":42},"label":{"name":"ag
 const removed = `[{"event":"unlabeled","id":12,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:01:00Z"}]`
 
 func TestMissingActorHasNoID(t *testing.T) {
-	event := eventResponse{}.toLabelEvent()
+	event := eventResponse{}.toApprovalEvent(approval.Applied)
 	if event.ActorID != "" {
 		t.Fatalf("missing actor mapped to %q", event.ActorID)
 	}
@@ -59,7 +61,7 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		if i.History.Complete {
 			t.Fatal("history marked complete before loading")
 		}
-		i.History, err = source.LabelHistory(ctx, i.ID)
+		i.History, err = source.ApprovalHistory(ctx, i.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,6 +72,46 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		if i.ID == "5" && (eligible || len(i.History.Events) != 2) {
 			t.Error("missed removal on second page")
 		}
+	}
+}
+
+func TestApprovalHistoryAcrossPages(t *testing.T) {
+	const trusted = `[{"event":"labeled","id":13,"actor":{"id":42},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:02:00Z"}]`
+	const untrusted = `[{"event":"labeled","id":14,"actor":{"id":99},"label":{"name":"agent-ready"},"created_at":"2026-01-01T10:02:00Z"}]`
+	const unrelated = `[{"event":"unlabeled","id":15,"actor":{"id":99},"label":{"name":"bug"},"created_at":"2026-01-01T10:03:00Z"}]`
+	policy, err := planning.NewPolicy("agent-ready", []string{"42"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, pages, wantID string
+		wantAction          approval.Action
+		eligible            bool
+	}{
+		{"revoked", added + removed, "12", approval.Removed, false},
+		{"untrusted reapplication", added + removed + untrusted, "14", approval.Applied, false},
+		{"tied applications", added + removed + trusted + untrusted, "", 0, false},
+		{"fresh approval", added + removed + trusted + unrelated, "13", approval.Applied, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Client{get: func(context.Context, string) ([]byte, error) { return []byte(tc.pages), nil }}
+			history, err := c.ApprovalHistory(context.Background(), "4")
+			if err != nil || !history.Complete {
+				t.Fatalf("history=%v err=%v", history, err)
+			}
+			latest, found := history.LatestChange("agent-ready")
+			if found != (tc.wantID != "") || latest.ID != tc.wantID || latest.Action != tc.wantAction {
+				t.Fatalf("latest=%+v found=%t", latest, found)
+			}
+			event, eligible := policy.Evaluate(issue.Issue{Open: true, Labels: []string{"agent-ready"}, History: history})
+			var want approval.Event
+			if tc.eligible {
+				want = latest
+			}
+			if eligible != tc.eligible || event != want {
+				t.Fatalf("event=%+v eligible=%t", event, eligible)
+			}
+		})
 	}
 }
 
@@ -86,7 +128,7 @@ func TestRejectPartialHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := Client{get: func(context.Context, string) ([]byte, error) { return []byte(tc.data), tc.err }}
-			h, err := c.LabelHistory(context.Background(), "1")
+			h, err := c.ApprovalHistory(context.Background(), "1")
 			if err == nil || h.Complete || len(h.Events) > 0 {
 				t.Fatalf("partial history returned: %v, %v", h, err)
 			}
@@ -96,7 +138,7 @@ func TestRejectPartialHistory(t *testing.T) {
 
 func TestEmptyPage(t *testing.T) {
 	c := Client{get: func(context.Context, string) ([]byte, error) { return []byte("[]"), nil }}
-	h, err := c.LabelHistory(context.Background(), "1")
+	h, err := c.ApprovalHistory(context.Background(), "1")
 	if err != nil || !h.Complete || len(h.Events) != 0 {
 		t.Fatalf("history=%v err=%v", h, err)
 	}
@@ -148,12 +190,12 @@ printf '[]'
 func TestRejectInvalidIDs(t *testing.T) {
 	c := Client{}
 	for _, id := range []string{"", "0", "-1", "004", "+4", "PROJ-4", "4/events"} {
-		if _, err := c.LabelHistory(context.Background(), id); err == nil {
+		if _, err := c.ApprovalHistory(context.Background(), id); err == nil {
 			t.Errorf("accepted issue ID %q", id)
 		}
 	}
 	for _, id := range []int64{0, -1} {
-		if event := (eventResponse{ID: id}).toLabelEvent(); event.ID != "" {
+		if event := (eventResponse{ID: id}).toApprovalEvent(approval.Applied); event.ID != "" {
 			t.Errorf("accepted event ID %d", id)
 		}
 	}

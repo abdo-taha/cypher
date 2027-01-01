@@ -7,7 +7,7 @@ These conventions began in [PR #1](https://github.com/abdo-taha/cypher/pull/1). 
 Read the receiver and method together. Let the receiver supply context and the method describe the operation.
 
 ```go
-event, found := issue.LatestLabelEvent(label)
+event, found := issue.History.LatestChange(label)
 ```
 
 Here, `found` means the history identifies a unique latest change. A removal is a valid result.
@@ -40,7 +40,7 @@ Validate required configuration and dependencies in constructors before starting
 
 Group related validation checks in a named helper so callers can follow the main operation. For example, [Watch](../internal/application/watcher/watcher.go) calls `validateStartup` before creating a channel or starting a goroutine. Check local inputs and cancellation before making external requests.
 
-Prefer a helper when its name clarifies a step. In [the issue model](../internal/domain/issue/issue.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
+Prefer a helper when its name clarifies a step. In [approval history](../internal/domain/approval/history.go), `findLatestChange` finds a candidate and `hasConflictingChange` checks whether a different event shares its timestamp. Keep helpers private when only their package needs them.
 
 Name helpers for the behavior callers rely on. In the [GitHub integration](../internal/infrastructure/integration/github/api.go), `ValidRepository` names a validation rule and `FetchAllPages` makes the pagination guarantee explicit.
 
@@ -48,17 +48,18 @@ Name helpers for the behavior callers rely on. In the [GitHub integration](../in
 
 Keep provider-specific response types unexported and use the `Response` suffix, as in `labelResponse` and `eventResponse`. Export the fields that `encoding/json` needs to populate.
 
-When field mapping obscures a loop, extract a conversion method on the response type. Keep filtering in the caller so the conversion only maps data. For example, `LabelHistory` selects label changes before calling `toLabelEvent`.
+When field mapping obscures a loop, extract a conversion method on the response type. Keep filtering in the caller so the conversion only maps data. For example, `ApprovalHistory` maps GitHub label changes to the actions in [ADR-0009](decisions/0009-approval-events.md).
 
 ```go
-history.Events = append(history.Events, row.toLabelEvent())
+case "labeled":
+    history.Events = append(history.Events, row.toApprovalEvent(approval.Applied))
 ```
 
 ## Test behavior at each boundary
 
 Use table-driven tests for variations of one rule. Give each case a name that identifies the scenario.
 
-- [Issue tests](../internal/domain/issue/issue_test.go) cover event ordering, absent data and conflicting timestamps.
+- [Approval history tests](../internal/domain/approval/history_test.go) cover event ordering, absent data and conflicting timestamps.
 - [Policy tests](../internal/domain/planning/policy_test.go) cover trust, current issue state and disagreement between the label list and event history.
 
 When a case crosses both boundaries, verify each result. For example, a removal should be discoverable in history and should block planning.
@@ -81,7 +82,7 @@ Before implementing an external integration, define the smallest interface the c
 
 Keep contracts specific to a single use case with its consumer. Put shared application contracts in [application/ports](../internal/application/ports/). Domain contracts such as `task.Repository` stay with their models. Bootstrap selects implementations and infrastructure supplies them. This lets application code use the contracts without importing either package.
 
-For example, [ports.IssueSource](../internal/application/ports/issue_source.go) combines issue listing, label history and source validation. The [GitHub client](../internal/infrastructure/source/issue/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
+For example, [ports.IssueSource](../internal/application/ports/issue_source.go) combines issue listing, approval history and source validation. The [GitHub client](../internal/infrastructure/source/issue/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
 
 Define a repository per aggregate root as persistence needs arise. Give services only the domain repository they use. For example, pass `storage.Tasks()` to the task service so it can enqueue snapshots without owning the database lifetime. Keep generic CRUD operations out of the contract. See [ADR-0008](decisions/0008-task-repository.md).
 

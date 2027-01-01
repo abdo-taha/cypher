@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
@@ -15,7 +16,7 @@ type fakeSource struct {
 	validations   int
 	validationErr error
 	list          func(context.Context, string) ([]issue.Issue, error)
-	history       func(context.Context, string) (issue.History, error)
+	history       func(context.Context, string) (approval.History, error)
 }
 
 func (s *fakeSource) Validate(context.Context) error {
@@ -27,7 +28,7 @@ func (s *fakeSource) OpenIssues(ctx context.Context, label string) ([]issue.Issu
 	return s.list(ctx, label)
 }
 
-func (s *fakeSource) LabelHistory(ctx context.Context, id string) (issue.History, error) {
+func (s *fakeSource) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
 	return s.history(ctx, id)
 }
 
@@ -36,7 +37,7 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	approved := issue.LabelEvent{ID: "evt-0100", ActorID: "42", Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
+	approved := approval.Event{ID: "evt-0100", ActorID: "42", Trigger: "ready", Action: approval.Applied, CreatedAt: time.Unix(123, 0)}
 	untrusted := approved
 	untrusted.ActorID = "99"
 	historyErr := errors.New("history unavailable")
@@ -51,16 +52,16 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 			}
 			return issues, nil
 		},
-		history: func(_ context.Context, id string) (issue.History, error) {
+		history: func(_ context.Context, id string) (approval.History, error) {
 			switch id {
 			case "1":
-				return issue.History{}, historyErr
+				return approval.History{}, historyErr
 			case "2":
-				return issue.History{Complete: true, Events: []issue.LabelEvent{untrusted}}, nil
+				return approval.History{Complete: true, Events: []approval.Event{untrusted}}, nil
 			case "3":
-				return issue.History{Events: []issue.LabelEvent{approved}}, nil
+				return approval.History{Events: []approval.Event{approved}}, nil
 			default:
-				return issue.History{Complete: true, Events: []issue.LabelEvent{approved}}, nil
+				return approval.History{Complete: true, Events: []approval.Event{approved}}, nil
 			}
 		},
 	}
@@ -86,10 +87,10 @@ func TestScanStopsOnCancellation(t *testing.T) {
 		list: func(context.Context, string) ([]issue.Issue, error) {
 			return []issue.Issue{{ID: "1"}, {ID: "2"}}, nil
 		},
-		history: func(context.Context, string) (issue.History, error) {
+		history: func(context.Context, string) (approval.History, error) {
 			calls++
 			cancel()
-			return issue.History{}, ctx.Err()
+			return approval.History{}, ctx.Err()
 		},
 	}
 	w := testWatcher(t, s)

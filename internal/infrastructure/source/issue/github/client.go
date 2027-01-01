@@ -13,6 +13,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 	gh "github.com/abdo-taha/cypher/internal/infrastructure/integration/github"
 )
@@ -61,7 +62,7 @@ type issueResponse struct {
 	Labels      []labelResponse
 }
 
-// OpenIssues returns matching issues without history. Load LabelHistory
+// OpenIssues returns matching issues without history. Load ApprovalHistory
 // separately so a failed history request affects only one issue.
 func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, error) {
 	if name == "" {
@@ -107,37 +108,39 @@ func githubID(id int64) string {
 	return strconv.FormatInt(id, 10)
 }
 
-func (e eventResponse) toLabelEvent() issue.LabelEvent {
-	return issue.LabelEvent{
+func (e eventResponse) toApprovalEvent(action approval.Action) approval.Event {
+	return approval.Event{
 		ID:        githubID(e.ID),
 		ActorID:   githubID(e.Actor.ID),
-		Label:     e.Label.Name,
-		Action:    e.Event,
+		Trigger:   e.Label.Name,
+		Action:    action,
 		CreatedAt: e.CreatedAt,
 	}
 }
 
-func (c *Client) LabelHistory(ctx context.Context, id string) (issue.History, error) {
+func (c *Client) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
 	number, err := strconv.Atoi(id)
 	if err != nil || number <= 0 || strconv.Itoa(number) != id {
-		return issue.History{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
+		return approval.History{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
 	}
 	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
 	data, err := c.get(ctx, path)
 	if err != nil {
-		return issue.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%d events", number))
+		return approval.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%d events", number))
 	}
 	rows, err := decodePages[eventResponse](data)
 	if err != nil {
-		return issue.History{}, err
+		return approval.History{}, err
 	}
-	var history issue.History
+	var history approval.History
 	for _, row := range rows {
 		switch row.Event {
 		case "":
-			return issue.History{}, apperr.New(apperrcodes.InvalidResponse, "missing GitHub event type")
-		case "labeled", "unlabeled":
-			history.Events = append(history.Events, row.toLabelEvent())
+			return approval.History{}, apperr.New(apperrcodes.InvalidResponse, "missing GitHub event type")
+		case "unlabeled":
+			history.Events = append(history.Events, row.toApprovalEvent(approval.Removed))
+		case "labeled":
+			history.Events = append(history.Events, row.toApprovalEvent(approval.Applied))
 		}
 	}
 	history.Complete = true

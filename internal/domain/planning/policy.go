@@ -7,6 +7,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
@@ -36,13 +37,13 @@ func (p Policy) PlanningReadyLabel() string { return p.planningReadyLabel }
 
 // Evaluate returns the event to use for deduplication if the issue qualifies.
 // The caller is responsible for persisting and queueing the task.
-func (p Policy) Evaluate(i issue.Issue) (issue.LabelEvent, bool) {
+func (p Policy) Evaluate(i issue.Issue) (approval.Event, bool) {
 	if !i.Open || i.PullRequest || !i.HasLabel(p.planningReadyLabel) {
-		return issue.LabelEvent{}, false
+		return approval.Event{}, false
 	}
-	event, ok := i.LatestLabelEvent(p.planningReadyLabel)
-	if !ok || event.Action != "labeled" || !p.trusts(event.ActorID) {
-		return issue.LabelEvent{}, false
+	event, ok := i.History.LatestChange(p.planningReadyLabel)
+	if !ok || event.Action != approval.Applied || !p.trusts(event.ActorID) {
+		return approval.Event{}, false
 	}
 	return event, true
 }
