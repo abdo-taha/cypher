@@ -53,9 +53,15 @@ func TestWatchOnly(t *testing.T) {
 	if err != nil || p.Issues == nil {
 		t.Fatalf("providers=%v err=%v", p, err)
 	}
-	_, err = p.ResolveRepository(context.Background())
+	ref, err := p.Repository.Resolve(context.Background())
+	if ref != (repository.Ref{}) {
+		t.Fatalf("missing repository returned %+v", ref)
+	}
 	requireInvalid(t, err)
-	_, err = p.OpenStorage(context.Background())
+	db, err := p.Storage.Open(context.Background())
+	if db != nil {
+		t.Fatal("missing storage returned a queue")
+	}
 	requireInvalid(t, err)
 }
 
@@ -78,7 +84,7 @@ echo '{"full_name":"code/target","id":123,"has_issues":false}'
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := p.ResolveRepository(context.Background())
+	ref, err := p.Repository.Resolve(context.Background())
 	if err != nil || ref != (repository.Ref{Source: "github.com", ID: "123"}) {
 		t.Fatalf("target=%+v err=%v", ref, err)
 	}
@@ -94,13 +100,13 @@ func TestStorageOpensOnDemand(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if db, err := p.OpenStorage(ctx); !errors.Is(err, context.Canceled) || db != nil {
+	if db, err := p.Storage.Open(ctx); !errors.Is(err, context.Canceled) || db != nil {
 		t.Fatalf("canceled open=%v err=%v", db, err)
 	}
 	if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
 		t.Fatalf("unexpected directory: %v", err)
 	}
-	db, err := p.OpenStorage(context.Background())
+	db, err := p.Storage.Open(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

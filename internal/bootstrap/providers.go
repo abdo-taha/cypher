@@ -22,10 +22,22 @@ type Storage interface {
 	io.Closer
 }
 
+// RepositorySource resolves the configured target independently of the tracker.
+type RepositorySource interface {
+	Resolve(ctx context.Context) (repository.Ref, error)
+}
+
+// StorageProvider opens a queue on demand. The caller closes it after use.
+type StorageProvider interface {
+	Open(ctx context.Context) (Storage, error)
+}
+
+// Providers returned by New always have callable interfaces. An omitted
+// optional provider reports InvalidConfiguration when requested.
 type Providers struct {
-	Issues  watcher.Source
-	resolve func(context.Context) (repository.Ref, error)
-	open    func(context.Context) (Storage, error)
+	Issues     watcher.Source
+	Repository RepositorySource
+	Storage    StorageProvider
 }
 
 // New checks every configured provider before a command starts external work.
@@ -34,14 +46,15 @@ func New(cfg config.Config) (*Providers, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Providers{Issues: issues}
-	if err := p.configureRepository(cfg.Repository); err != nil {
+	target, err := repositorySource(cfg.Repository)
+	if err != nil {
 		return nil, err
 	}
-	if err := p.configureStorage(cfg.Storage); err != nil {
+	storage, err := storageProvider(cfg.Storage)
+	if err != nil {
 		return nil, err
 	}
-	return p, nil
+	return &Providers{Issues: issues, Repository: target, Storage: storage}, nil
 }
 
 func issueSource(cfg config.IssueSource) (watcher.Source, error) {
@@ -53,56 +66,55 @@ func issueSource(cfg config.IssueSource) (watcher.Source, error) {
 	}
 }
 
-func (p *Providers) configureRepository(cfg config.Repository) error {
+func repositorySource(cfg config.Repository) (RepositorySource, error) {
 	switch cfg.Type {
 	case "":
-		return nil
+		return missingRepository{}, nil
 	case "github":
 		client, err := githubrepo.NewClient(cfg.Name)
 		if err != nil {
-			return apperr.Wrap(err, "repository.name")
+			return nil, apperr.Wrap(err, "repository.name")
 		}
-		p.resolve = client.Resolve
-		return nil
+		return client, nil
 	default:
-		return invalid("unsupported repository.type")
+		return nil, invalid("unsupported repository.type")
 	}
 }
 
-func (p *Providers) configureStorage(cfg config.Storage) error {
+func storageProvider(cfg config.Storage) (StorageProvider, error) {
 	switch cfg.Type {
 	case "":
-		return nil
+		return missingStorage{}, nil
 	case "sqlite":
 		if err := sqlite.ValidatePath(cfg.Path); err != nil {
-			return err
+			return nil, err
 		}
-		p.open = func(ctx context.Context) (Storage, error) {
-			db, err := sqlite.Open(ctx, cfg.Path)
-			if err != nil {
-				return nil, err
-			}
-			return db, nil
-		}
-		return nil
+		return sqliteStorage{path: cfg.Path}, nil
 	default:
-		return invalid("unsupported storage.type")
+		return nil, invalid("unsupported storage.type")
 	}
 }
 
-func (p *Providers) ResolveRepository(ctx context.Context) (repository.Ref, error) {
-	if p.resolve == nil {
-		return repository.Ref{}, invalid("repository is required")
+type sqliteStorage struct{ path string }
+
+func (s sqliteStorage) Open(ctx context.Context) (Storage, error) {
+	db, err := sqlite.Open(ctx, s.path)
+	if err != nil {
+		return nil, err
 	}
-	return p.resolve(ctx)
+	return db, nil
 }
 
-// OpenStorage returns a queue that the caller must close.
-func (p *Providers) OpenStorage(ctx context.Context) (Storage, error) {
-	if p.open == nil {
-		return nil, invalid("storage is required")
-	}
-	return p.open(ctx)
+type missingRepository struct{}
+
+func (missingRepository) Resolve(context.Context) (repository.Ref, error) {
+	return repository.Ref{}, invalid("repository is required")
+}
+
+type missingStorage struct{}
+
+func (missingStorage) Open(context.Context) (Storage, error) {
+	return nil, invalid("storage is required")
 }
 
 func invalid(message string) error { return apperr.New(apperrcodes.InvalidConfiguration, message) }

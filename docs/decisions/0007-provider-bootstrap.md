@@ -17,11 +17,12 @@ YAML document. [Bootstrap](../../internal/bootstrap/providers.go) selects each
 configured adapter by type. Constructors check local arguments. Reject
 unsupported providers before starting external work.
 
-Watch uses the issue source alone. A command can resolve the target by its
+Watch uses the issue source alone. The `RepositorySource` interface exposes
+`providers.Repository.Resolve(ctx)` to resolve the target by its
 stable repository ID even when that repository has issues disabled. Both
 GitHub adapters use the same [read-only CLI integration](../../internal/infrastructure/integration/github/api.go).
 
-Opening storage is explicit. The [SQLite opener](../../internal/infrastructure/storage/sqlite/open.go)
+The `StorageProvider` interface exposes `providers.Storage.Open(ctx)`. The [SQLite opener](../../internal/infrastructure/storage/sqlite/open.go)
 creates the parent directory, configures the connection pool and runs
 [migrations](0005-sqlite-migrations.md). It closes the handle on startup
 failure. On success the caller closes the returned storage. Tests and callers
