@@ -77,7 +77,7 @@ esac
 	got, verified, err := taskService.CaptureSnapshot(ctx, scan.Candidates[0])
 	want := task.Snapshot{
 		Key:   task.Key{Issue: issue.Ref{Source: "github.com", ProjectID: "101", ID: "7"}, Repository: repository.Ref{Source: "github.com", ID: "202"}, ApprovalEventID: "123"},
-		Title: "Task", Body: "Text\n## Acceptance Criteria\n- pass\n## Notes\nignore", AcceptanceCriteria: "- pass",
+		Title: "Task", Body: "Text\n## Acceptance Criteria\n- pass\n## Notes\nignore", AcceptanceCriteria: "",
 		TargetBranch: "release/v1", RepositoryRevision: sha,
 	}
 	if err != nil || !verified || got != want {

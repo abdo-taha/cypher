@@ -24,11 +24,9 @@ same tracker and planning policy that produced the candidate.
 3. Read the issue and history again. Require the same eligible event, full
    issue reference, title, body and explicit acceptance criteria.
 
-GitHub preserves the original body. It extracts the first Markdown section
-headed `Acceptance criteria` using one to six leading hashes. Matching ignores
-case and an optional trailing colon. The section includes subheadings and ends
-at the next heading of equal or higher rank. Fenced examples do not establish
-criteria. Other formats remain in the body.
+The GitHub adapter preserves the full issue body and leaves
+`AcceptanceCriteria` blank. Criteria written in Markdown remain part of
+the body and are covered by the content recheck.
 
 ## Consequences
 

@@ -154,7 +154,7 @@ func (row singleIssueResponse) validatedContent(repository, id string) (issue.Co
 	if json.Unmarshal(row.Body, &body) != nil {
 		return issue.Content{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue body")
 	}
-	return issue.Content{Title: row.Title, Body: body, AcceptanceCriteria: acceptanceCriteria(body)}, nil
+	return issue.Content{Title: row.Title, Body: body}, nil
 }
 
 type eventResponse struct {
