@@ -15,7 +15,7 @@ type fakeSource struct {
 	validations   int
 	validationErr error
 	list          func(context.Context, string) ([]issue.Issue, error)
-	history       func(context.Context, int) (issue.History, error)
+	history       func(context.Context, string) (issue.History, error)
 }
 
 func (s *fakeSource) Validate(context.Context) error {
@@ -27,8 +27,8 @@ func (s *fakeSource) OpenIssues(ctx context.Context, label string) ([]issue.Issu
 	return s.list(ctx, label)
 }
 
-func (s *fakeSource) LabelHistory(ctx context.Context, number int) (issue.History, error) {
-	return s.history(ctx, number)
+func (s *fakeSource) LabelHistory(ctx context.Context, id string) (issue.History, error) {
+	return s.history(ctx, id)
 }
 
 func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
@@ -36,7 +36,7 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	approved := issue.LabelEvent{ID: 100, ActorID: "42", Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
+	approved := issue.LabelEvent{ID: "evt-0100", ActorID: "42", Label: "ready", Action: "labeled", CreatedAt: time.Unix(123, 0)}
 	untrusted := approved
 	untrusted.ActorID = "99"
 	historyErr := errors.New("history unavailable")
@@ -46,18 +46,18 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 				t.Fatalf("unexpected label %q", label)
 			}
 			var issues []issue.Issue
-			for n := 1; n <= 4; n++ {
-				issues = append(issues, issue.Issue{Number: n, Open: true, Labels: []string{label}})
+			for _, id := range []string{"1", "2", "3", "PROJ-004"} {
+				issues = append(issues, issue.Issue{ID: id, Open: true, Labels: []string{label}})
 			}
 			return issues, nil
 		},
-		history: func(_ context.Context, n int) (issue.History, error) {
-			switch n {
-			case 1:
+		history: func(_ context.Context, id string) (issue.History, error) {
+			switch id {
+			case "1":
 				return issue.History{}, historyErr
-			case 2:
+			case "2":
 				return issue.History{Complete: true, Events: []issue.LabelEvent{untrusted}}, nil
-			case 3:
+			case "3":
 				return issue.History{Events: []issue.LabelEvent{approved}}, nil
 			default:
 				return issue.History{Complete: true, Events: []issue.LabelEvent{approved}}, nil
@@ -72,7 +72,7 @@ func TestScanKeepsEligibleIssuesAfterFailures(t *testing.T) {
 	if !errors.Is(result.Err, historyErr) || !strings.Contains(result.Err.Error(), "#1") {
 		t.Fatalf("lost issue failure: %v", result.Err)
 	}
-	want := Candidate{IssueNumber: 4, Event: approved}
+	want := Candidate{IssueID: "PROJ-004", Event: approved}
 	if len(result.Candidates) != 1 || result.Candidates[0] != want {
 		t.Fatalf("got %v, want %v", result.Candidates, want)
 	}
@@ -84,9 +84,9 @@ func TestScanStopsOnCancellation(t *testing.T) {
 	calls := 0
 	s := &fakeSource{
 		list: func(context.Context, string) ([]issue.Issue, error) {
-			return []issue.Issue{{Number: 1}, {Number: 2}}, nil
+			return []issue.Issue{{ID: "1"}, {ID: "2"}}, nil
 		},
-		history: func(context.Context, int) (issue.History, error) {
+		history: func(context.Context, string) (issue.History, error) {
 			calls++
 			cancel()
 			return issue.History{}, ctx.Err()

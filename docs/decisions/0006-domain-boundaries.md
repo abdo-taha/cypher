@@ -6,8 +6,7 @@
 
 Today the [watch command](../../cmd/cypher/watch.go) builds a GitHub client
 from one repository setting. That repository supplies the issues and is
-implicitly the target for planning. The [task key](../../internal/domain/task/task.go)
-has one source and one repository ID.
+implicitly the target for planning. The original queue schema stored one source and one repository ID.
 
 Consider a team that tracks work in ClickUp and keeps code on GitHub. The
 tracker identifies who approved a task. The Git host identifies which code to
@@ -65,11 +64,12 @@ as the task key. Keep the revision in the snapshot. A branch update alone
 must never trigger another paid run. A fresh approval or a different configured
 target gives a distinct key. Issue text cannot select a new target.
 
-Preserve the [atomic enqueue guarantee](0004-queue-snapshots.md). The future
-key change requires a [new migration](0005-sqlite-migrations.md). Existing
-same-repository GitHub rows can use their original source and repository ID
-for both roles where that mapping is known. Stop an ambiguous upgrade without
-discarding rows or inventing identities.
+Preserve the [atomic enqueue guarantee](0004-queue-snapshots.md). The [task key](../../internal/domain/task/task.go) stores both references.
+[Migration 002](../../internal/infrastructure/storage/sqlite/migrations/002_separate_task_identities.sql)
+uses the original repository ID for both roles for version 1 rows from
+`github.com`. Other sources require explicit conversion. The
+[migration transaction](0005-sqlite-migrations.md) rolls back the entire
+upgrade if any row has an unknown mapping.
 
 ## Consequences
 

@@ -52,22 +52,22 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		t.Fatal(err)
 	}
 	issues, err := source.OpenIssues(ctx, policy.PlanningReadyLabel())
-	if err != nil || len(issues) != 2 || issues[0].Number != 4 || issues[1].Number != 5 {
+	if err != nil || len(issues) != 2 || issues[0].ID != "4" || issues[1].ID != "5" {
 		t.Fatalf("issues=%v err=%v", issues, err)
 	}
 	for _, i := range issues {
 		if i.History.Complete {
 			t.Fatal("history marked complete before loading")
 		}
-		i.History, err = source.LabelHistory(ctx, i.Number)
+		i.History, err = source.LabelHistory(ctx, i.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		event, eligible := policy.Evaluate(i)
-		if i.Number == 4 && (!eligible || event.ID != 11 || len(i.History.Events) != 1) {
+		if i.ID == "4" && (!eligible || event.ID != "11" || len(i.History.Events) != 1) {
 			t.Error("expected only the trusted addition")
 		}
-		if i.Number == 5 && (eligible || len(i.History.Events) != 2) {
+		if i.ID == "5" && (eligible || len(i.History.Events) != 2) {
 			t.Error("missed removal on second page")
 		}
 	}
@@ -86,7 +86,7 @@ func TestRejectPartialHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := Client{get: func(context.Context, string) ([]byte, error) { return []byte(tc.data), tc.err }}
-			h, err := c.LabelHistory(context.Background(), 1)
+			h, err := c.LabelHistory(context.Background(), "1")
 			if err == nil || h.Complete || len(h.Events) > 0 {
 				t.Fatalf("partial history returned: %v, %v", h, err)
 			}
@@ -96,7 +96,7 @@ func TestRejectPartialHistory(t *testing.T) {
 
 func TestEmptyPage(t *testing.T) {
 	c := Client{get: func(context.Context, string) ([]byte, error) { return []byte("[]"), nil }}
-	h, err := c.LabelHistory(context.Background(), 1)
+	h, err := c.LabelHistory(context.Background(), "1")
 	if err != nil || !h.Complete || len(h.Events) != 0 {
 		t.Fatalf("history=%v err=%v", h, err)
 	}
@@ -142,5 +142,19 @@ printf '[]'
 	cancel()
 	if _, err := c.OpenIssues(ctx, "agent-ready"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func TestRejectInvalidIDs(t *testing.T) {
+	c := Client{}
+	for _, id := range []string{"", "0", "-1", "004", "+4", "PROJ-4", "4/events"} {
+		if _, err := c.LabelHistory(context.Background(), id); err == nil {
+			t.Errorf("accepted issue ID %q", id)
+		}
+	}
+	for _, id := range []int64{0, -1} {
+		if event := (eventResponse{ID: id}).toLabelEvent(); event.ID != "" {
+			t.Errorf("accepted event ID %d", id)
+		}
 	}
 }

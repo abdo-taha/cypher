@@ -9,11 +9,11 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
-// Candidate identifies an eligible issue and the event that authorized it.
+// Candidate pairs an issue ID local to this watcher’s source with its approval event.
 // Subsequent scans may report the same event until the label changes.
 type Candidate struct {
-	IssueNumber int
-	Event       issue.LabelEvent
+	IssueID string
+	Event   issue.LabelEvent
 }
 
 // ScanResult can contain both candidates and errors from other issues.
@@ -39,15 +39,15 @@ func (w *Watcher) Scan(ctx context.Context) ScanResult {
 		if err := ctx.Err(); err != nil {
 			return ScanResult{Err: err}
 		}
-		history, err := w.source.LabelHistory(ctx, current.Number)
+		history, err := w.source.LabelHistory(ctx, current.ID)
 		if err != nil {
-			failures = append(failures, apperr.Wrap(err, fmt.Sprintf("issue #%d", current.Number)))
+			failures = append(failures, apperr.Wrap(err, fmt.Sprintf("issue #%s", current.ID)))
 			continue
 		}
 		current.History = history
 		event, eligible := w.policy.Evaluate(current)
 		if eligible {
-			candidates = append(candidates, Candidate{IssueNumber: current.Number, Event: event})
+			candidates = append(candidates, Candidate{IssueID: current.ID, Event: event})
 		}
 	}
 	if err := ctx.Err(); err != nil {

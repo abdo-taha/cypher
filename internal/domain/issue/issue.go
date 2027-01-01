@@ -1,13 +1,22 @@
-// Package issue models GitHub issues and their label history.
+// Package issue models issues and their label history.
 package issue
 
 import (
 	"slices"
+	"strings"
 	"time"
 )
 
+// Ref identifies an issue within the tracker scope that assigns its local ID.
+type Ref struct {
+	Source    string
+	ProjectID string
+	ID        string
+}
+
+// Issue belongs to the scope of the issue source that returned it.
 type Issue struct {
-	Number      int
+	ID          string
 	Open        bool
 	PullRequest bool
 	Labels      []string
@@ -15,7 +24,7 @@ type Issue struct {
 }
 
 type LabelEvent struct {
-	ID        int64
+	ID        string
 	ActorID   string
 	Label     string
 	Action    string
@@ -56,14 +65,14 @@ func (h History) findLatestChange(label string) (LabelEvent, bool) {
 		if event.Label != label {
 			continue
 		}
-		if event.ID <= 0 || event.CreatedAt.IsZero() {
+		if strings.TrimSpace(event.ID) == "" || event.CreatedAt.IsZero() {
 			return LabelEvent{}, false
 		}
 		if event.CreatedAt.After(latest.CreatedAt) {
 			latest = event
 		}
 	}
-	return latest, latest.ID != 0
+	return latest, latest.ID != ""
 }
 
 // Distinct changes at the latest timestamp cannot be reliably ordered.

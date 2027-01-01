@@ -108,7 +108,7 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 		if row.PullRequest != nil || row.State != "open" || row.Number <= 0 {
 			continue
 		}
-		i := issue.Issue{Number: row.Number, Open: true}
+		i := issue.Issue{ID: strconv.Itoa(row.Number), Open: true}
 		for _, l := range row.Labels {
 			i.Labels = append(i.Labels, l.Name)
 		}
@@ -127,22 +127,26 @@ type eventResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (e eventResponse) toLabelEvent() issue.LabelEvent {
-	var actorID string
-	if e.Actor.ID > 0 {
-		actorID = strconv.FormatInt(e.Actor.ID, 10)
+func githubID(id int64) string {
+	if id <= 0 {
+		return ""
 	}
+	return strconv.FormatInt(id, 10)
+}
+
+func (e eventResponse) toLabelEvent() issue.LabelEvent {
 	return issue.LabelEvent{
-		ID:        e.ID,
-		ActorID:   actorID,
+		ID:        githubID(e.ID),
+		ActorID:   githubID(e.Actor.ID),
 		Label:     e.Label.Name,
 		Action:    e.Event,
 		CreatedAt: e.CreatedAt,
 	}
 }
 
-func (c *Client) LabelHistory(ctx context.Context, number int) (issue.History, error) {
-	if number <= 0 {
+func (c *Client) LabelHistory(ctx context.Context, id string) (issue.History, error) {
+	number, err := strconv.Atoi(id)
+	if err != nil || number <= 0 || strconv.Itoa(number) != id {
 		return issue.History{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
 	}
 	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)

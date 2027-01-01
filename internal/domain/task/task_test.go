@@ -6,22 +6,30 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
+	"github.com/abdo-taha/cypher/internal/domain/repository"
 )
 
 func TestSnapshotValidate(t *testing.T) {
 	valid := Snapshot{
-		Key:   Key{Source: "tracker.example", RepositoryID: "project-42", IssueID: "PROJ-2", LabelEventID: "evt-3"},
+		Key: Key{
+			Issue:           issue.Ref{Source: "tracker.example", ProjectID: "project-7", ID: "PROJ-2"},
+			Repository:      repository.Ref{Source: "code.example", ID: "project-42"},
+			ApprovalEventID: "evt-3",
+		},
 		Title: "Fix pagination", DefaultBranch: "main", RepositoryRevision: "deadbeef",
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("snapshot without optional text: %v", err)
 	}
 	for name, invalidate := range map[string]func(*Snapshot){
-		"blank source":                func(s *Snapshot) { s.Key.Source = " " },
-		"missing repository ID":       func(s *Snapshot) { s.Key.RepositoryID = "" },
-		"blank repository ID":         func(s *Snapshot) { s.Key.RepositoryID = " \t\n" },
-		"blank issue ID":              func(s *Snapshot) { s.Key.IssueID = " " },
-		"blank label event ID":        func(s *Snapshot) { s.Key.LabelEventID = "\t" },
+		"blank repository source":     func(s *Snapshot) { s.Key.Repository.Source = " " },
+		"blank project ID":            func(s *Snapshot) { s.Key.Issue.ProjectID = " " },
+		"blank issue source":          func(s *Snapshot) { s.Key.Issue.Source = " " },
+		"missing repository ID":       func(s *Snapshot) { s.Key.Repository.ID = "" },
+		"blank repository ID":         func(s *Snapshot) { s.Key.Repository.ID = " \t\n" },
+		"blank issue ID":              func(s *Snapshot) { s.Key.Issue.ID = " " },
+		"blank approval event ID":     func(s *Snapshot) { s.Key.ApprovalEventID = "\t" },
 		"blank title":                 func(s *Snapshot) { s.Title = " " },
 		"missing default branch":      func(s *Snapshot) { s.DefaultBranch = "" },
 		"missing repository revision": func(s *Snapshot) { s.RepositoryRevision = "" },

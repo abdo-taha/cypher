@@ -67,7 +67,7 @@ exit "$STATUS"
 		t.Run(tc.code, func(t *testing.T) {
 			t.Setenv("STATUS", tc.code)
 			issues, listErr := client.OpenIssues(ctx, "ready")
-			history, historyErr := client.LabelHistory(ctx, 1)
+			history, historyErr := client.LabelHistory(ctx, "1")
 			if issues != nil || history.Complete {
 				t.Fatal("retained partial command output")
 			}
@@ -80,7 +80,7 @@ exit "$STATUS"
 	}
 	t.Setenv("STATUS", "2")
 	_, listErr := client.OpenIssues(ctx, "ready")
-	_, historyErr := client.LabelHistory(ctx, 1)
+	_, historyErr := client.LabelHistory(ctx, "1")
 	for _, err := range []error{client.Validate(ctx), listErr, historyErr} {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("lost cancellation: %v", err)
@@ -105,7 +105,7 @@ func TestClientErrorCodes(t *testing.T) {
 	c := Client{get: func(context.Context, string) ([]byte, error) { return []byte("secret"), nil }}
 	ctx := context.Background()
 	_, listErr := c.OpenIssues(ctx, "ready")
-	_, historyErr := c.LabelHistory(ctx, 1)
+	_, historyErr := c.LabelHistory(ctx, "1")
 	for _, err := range []error{listErr, historyErr} {
 		if !hasCode(err, apperrcodes.InvalidResponse) || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("invalid response: %v", err)

@@ -7,14 +7,14 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
-// IssueSource reads issues and label changes from one repository.
+// IssueSource reads issues and label changes within one tracker scope.
 type IssueSource interface {
 	// OpenIssues lists open issues carrying label, excluding pull requests.
 	OpenIssues(ctx context.Context, label string) ([]issue.Issue, error)
 
 	// LabelHistory returns all label changes for an issue. A partial read
 	// must return an error and leave History.Complete false.
-	LabelHistory(ctx context.Context, number int) (issue.History, error)
+	LabelHistory(ctx context.Context, id string) (issue.History, error)
 }
 
 // SourceValidator checks access before the watcher starts polling.
