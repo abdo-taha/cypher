@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/watcher"
+	"github.com/abdo-taha/cypher/internal/application/watcher"
 )
 
 func TestValidateMissingCLI(t *testing.T) {

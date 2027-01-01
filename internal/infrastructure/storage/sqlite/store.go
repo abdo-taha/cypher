@@ -10,7 +10,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/task"
+	"github.com/abdo-taha/cypher/internal/domain/task"
 )
 
 const enqueue = `INSERT INTO tasks (
