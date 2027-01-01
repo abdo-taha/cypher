@@ -26,3 +26,22 @@ type Issue struct {
 func (i Issue) HasLabel(label string) bool {
 	return slices.Contains(i.Labels, label)
 }
+
+// Content preserves the text observed at one point in time.
+type Content struct {
+	Title              string
+	Body               string
+	AcceptanceCriteria string
+}
+
+// Details adds stable tracker scope and content to a single issue read.
+type Details struct {
+	Issue
+	Source    string
+	ProjectID string
+	Content   Content
+}
+
+func (d Details) Ref() Ref {
+	return Ref{Source: d.Source, ProjectID: d.ProjectID, ID: d.ID}
+}

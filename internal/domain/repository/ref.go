@@ -6,3 +6,10 @@ type Ref struct {
 	Source string // Stable host installation identifier.
 	ID     string
 }
+
+// Revision pins the configured repository's default branch at capture time.
+type Revision struct {
+	Ref           Ref
+	DefaultBranch string
+	ID            string
+}

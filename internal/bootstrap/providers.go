@@ -14,11 +14,23 @@ import (
 	"github.com/abdo-taha/cypher/internal/infrastructure/storage/sqlite"
 )
 
+// IssueProvider supports both polling and single-issue capture.
+type IssueProvider interface {
+	ports.IssueSource
+	ports.IssueDetailsReader
+}
+
+// RepositoryProvider resolves the configured target and reads its revision.
+type RepositoryProvider interface {
+	ports.RepositorySource
+	ports.RevisionReader
+}
+
 // Providers returned by New always have callable interfaces. An omitted
 // optional provider reports InvalidConfiguration when requested.
 type Providers struct {
-	Issues     ports.IssueSource
-	Repository ports.RepositorySource
+	Issues     IssueProvider
+	Repository RepositoryProvider
 	Storage    ports.StorageProvider
 }
 
@@ -39,7 +51,7 @@ func New(cfg config.Config) (*Providers, error) {
 	return &Providers{Issues: issues, Repository: target, Storage: storage}, nil
 }
 
-func issueSource(cfg config.IssueSource) (ports.IssueSource, error) {
+func issueSource(cfg config.IssueSource) (IssueProvider, error) {
 	switch cfg.Type {
 	case "github":
 		return githubissues.NewClient(cfg.Repository)
@@ -48,7 +60,7 @@ func issueSource(cfg config.IssueSource) (ports.IssueSource, error) {
 	}
 }
 
-func repositorySource(cfg config.Repository) (ports.RepositorySource, error) {
+func repositorySource(cfg config.Repository) (RepositoryProvider, error) {
 	switch cfg.Type {
 	case "":
 		return missingRepository{}, nil
@@ -78,6 +90,10 @@ type missingRepository struct{}
 
 func (missingRepository) Resolve(context.Context) (repository.Ref, error) {
 	return repository.Ref{}, invalid("repository is required")
+}
+
+func (missingRepository) DefaultRevision(context.Context) (repository.Revision, error) {
+	return repository.Revision{}, invalid("repository is required")
 }
 
 type missingStorage struct{}

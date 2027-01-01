@@ -62,6 +62,14 @@ type issueResponse struct {
 	Labels      []labelResponse
 }
 
+func (row issueResponse) toIssue() issue.Issue {
+	current := issue.Issue{ID: strconv.Itoa(row.Number), Open: row.State == "open", PullRequest: row.PullRequest != nil}
+	for _, label := range row.Labels {
+		current.Labels = append(current.Labels, label.Name)
+	}
+	return current
+}
+
 // OpenIssues returns matching issues without history. Load ApprovalHistory
 // separately so a failed history request affects only one issue.
 func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, error) {
@@ -82,10 +90,7 @@ func (c *Client) OpenIssues(ctx context.Context, name string) ([]issue.Issue, er
 		if row.PullRequest != nil || row.State != "open" || row.Number <= 0 {
 			continue
 		}
-		i := issue.Issue{ID: strconv.Itoa(row.Number), Open: true}
-		for _, l := range row.Labels {
-			i.Labels = append(i.Labels, l.Name)
-		}
+		i := row.toIssue()
 		if i.HasLabel(name) {
 			result = append(result, i)
 		}
@@ -118,15 +123,19 @@ func (e eventResponse) toApprovalEvent(action approval.Action) approval.Event {
 	}
 }
 
-func (c *Client) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
+func validNumber(id string) bool {
 	number, err := strconv.Atoi(id)
-	if err != nil || number <= 0 || strconv.Itoa(number) != id {
+	return err == nil && number > 0 && strconv.Itoa(number) == id
+}
+
+func (c *Client) ApprovalHistory(ctx context.Context, id string) (approval.History, error) {
+	if !validNumber(id) {
 		return approval.History{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
 	}
-	path := fmt.Sprintf("repos/%s/issues/%d/events?per_page=100", c.repository, number)
+	path := fmt.Sprintf("repos/%s/issues/%s/events?per_page=100", c.repository, id)
 	data, err := c.get(ctx, path)
 	if err != nil {
-		return approval.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%d events", number))
+		return approval.History{}, apperr.Wrap(err, fmt.Sprintf("read issue #%s events", id))
 	}
 	rows, err := decodePages[eventResponse](data)
 	if err != nil {

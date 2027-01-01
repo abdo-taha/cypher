@@ -10,9 +10,13 @@ import (
 
 // IssueReader reads issues and approval evidence within one tracker scope.
 type IssueReader interface {
+	HistoryReader
 	// OpenIssues lists open issues carrying label, excluding pull requests.
 	OpenIssues(ctx context.Context, label string) ([]issue.Issue, error)
+}
 
+// HistoryReader returns fresh evidence in the configured tracker scope.
+type HistoryReader interface {
 	// ApprovalHistory returns trigger changes for an issue across all actors.
 	// Preserve trigger names and opaque event and actor IDs. A partial read
 	// must return an error and leave History.Complete false.
@@ -28,4 +32,10 @@ type SourceValidator interface {
 type IssueSource interface {
 	IssueReader
 	SourceValidator
+}
+
+// IssueDetailsReader reads current issue details and fresh evidence in the same scope.
+type IssueDetailsReader interface {
+	HistoryReader
+	ReadIssue(ctx context.Context, id string) (issue.Details, error)
 }

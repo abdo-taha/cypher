@@ -53,15 +53,17 @@ func Read(ctx context.Context, path string, target any) error {
 
 // Repository contains the metadata needed by the two GitHub adapters.
 type Repository struct {
-	ID        int64
-	HasIssues *bool
+	ID            int64
+	HasIssues     *bool
+	DefaultBranch string
 }
 
 func ReadRepository(ctx context.Context, name string) (Repository, error) {
 	var row struct {
-		ID        int64
-		FullName  string `json:"full_name"`
-		HasIssues *bool  `json:"has_issues"`
+		ID            int64
+		FullName      string `json:"full_name"`
+		HasIssues     *bool  `json:"has_issues"`
+		DefaultBranch string `json:"default_branch"`
 	}
 	if err := Read(ctx, "repos/"+name, &row); err != nil {
 		return Repository{}, apperr.Wrap(err, "check repository "+name)
@@ -72,5 +74,5 @@ func ReadRepository(ctx context.Context, name string) (Repository, error) {
 	if !strings.EqualFold(row.FullName, name) {
 		return Repository{}, apperr.New(apperrcodes.InvalidConfiguration, fmt.Sprintf("repository %s resolved to a different repository, check owner/name", name))
 	}
-	return Repository{ID: row.ID, HasIssues: row.HasIssues}, nil
+	return Repository{ID: row.ID, HasIssues: row.HasIssues, DefaultBranch: row.DefaultBranch}, nil
 }
