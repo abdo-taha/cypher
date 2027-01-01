@@ -7,12 +7,6 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
 
-const enqueue = `INSERT INTO tasks (
-	issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
-	acceptance_criteria, target_branch, repository_revision, state
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
-ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
-
 // TaskRepository persists tasks using the database's connection pool.
 type TaskRepository struct {
 	db *sql.DB
@@ -27,8 +21,13 @@ func (r *TaskRepository) Enqueue(ctx context.Context, snapshot task.Snapshot) (b
 		return false, err
 	}
 
+	const query = `INSERT INTO tasks (
+			issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
+			acceptance_criteria, target_branch, repository_revision, state
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
+		ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
 	key := snapshot.Key
-	result, err := r.db.ExecContext(ctx, enqueue,
+	result, err := r.db.ExecContext(ctx, query,
 		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
 		key.Repository.Source, key.Repository.ID, key.ApprovalEventID,
 		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.TargetBranch, snapshot.RepositoryRevision)
