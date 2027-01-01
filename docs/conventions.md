@@ -23,7 +23,7 @@ Let the package name supply context too. Prefer `github.Client` and `github.NewC
 ## Keep facts, rules and actions separate
 
 - A model owns related facts. An issue carries its labels and history, including whether all pages were read.
-- A policy evaluates those facts against configuration. Keep trusted GitHub account IDs in the planning policy and support multiple accounts through `trusted_labeler_ids`.
+- A policy evaluates those facts against configuration. Keep trusted account IDs from the issue source in the planning policy and support multiple accounts through `trusted_labeler_ids`.
 - The caller handles side effects such as storing a task or adding it to a queue. Evaluating the same input twice should give the same answer without starting work.
 
 [ADR-0001](decisions/0001-separate-planning-policy.md) explains why the order of these operations matters.
@@ -65,13 +65,23 @@ When a case crosses both boundaries, verify each result. For example, a removal 
 
 For paginated reads, test a valid empty array, an empty response and a failure after a valid page. Only mark history complete when every page succeeds. The [GitHub tests](../internal/github/client_test.go) also check that a later removal invalidates an earlier approval.
 
+## Keep provider selection at startup
+
+Apply these rules as packages move under [ADR-0006](decisions/0006-domain-boundaries.md).
+
+- Domain packages own business rules and use provider-independent types. Keep configuration, network calls, SQL and CLI output outside them.
+- Application packages import the domain and accept small interfaces. Infrastructure implements those interfaces using domain values. Keep concrete adapter imports out of application packages.
+- Bootstrap reads validated settings and wires the adapters needed by the command. Keep provider selection out of the watcher and planning policy. Each adapter validates its own settings.
+
+For example, pass an issue source to `watcher.New(source, policy)`. A separate repository reader can serve capture, even when the issue tracker and code host use different accounts. This lets watcher tests run with a fake issue source alone.
+
 ## Define external dependencies through interfaces first
 
 Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.
 
 For example, [watcher.IssueSource](../internal/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
 
-Keep storage adapters under `internal/storage/<backend>`. For example, the [SQLite adapter](../internal/storage/sqlite/store.go) implements [task.Queue](../internal/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
+Keep storage details inside the backend adapter. For example, the [SQLite adapter](../internal/storage/sqlite/store.go) implements [task.Queue](../internal/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
 
 ## Classify external errors at the integration boundary
 

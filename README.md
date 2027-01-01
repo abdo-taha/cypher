@@ -61,7 +61,7 @@ go vet ./...
 
 The store applies [embedded SQLite migrations](docs/decisions/0005-sqlite-migrations.md) when it opens. The [SQLite queue](docs/decisions/0004-queue-snapshots.md) tests use temporary database files and the same pure Go SQLite driver as the store. They run without Python, a C compiler or a separate SQLite installation.
 
-Read the [contribution guide](CONTRIBUTING.md) and [engineering conventions](docs/conventions.md). The [architecture decisions](docs/decisions/) explain how Cypher separates issue history, planning policy and error handling.
+Read the [contribution guide](CONTRIBUTING.md) and [engineering conventions](docs/conventions.md). The [proposed architecture](docs/decisions/0006-domain-boundaries.md) explains how issue tracking, repository access and storage fit together. See the [architecture decisions](docs/decisions/) for individual design choices.
 
 - [Report a bug or suggest a feature](https://github.com/abdo-taha/cypher/issues).
 - For suspected vulnerabilities, follow the [security policy](SECURITY.md).
