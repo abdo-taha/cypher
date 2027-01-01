@@ -61,7 +61,7 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			original.Key.Issue.Source = "github.com"
 			original.Key.Issue.ProjectID = "0012"
 			original.Key.Repository.Source = "github.com"
-			if created, err := store.Enqueue(ctx, original); err != nil || created {
+			if created, err := store.Tasks().Enqueue(ctx, original); err != nil || created {
 				t.Fatalf("duplicate created=%v err=%v", created, err)
 			}
 			var count int
