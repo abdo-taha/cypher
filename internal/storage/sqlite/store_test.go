@@ -31,7 +31,7 @@ func example() task.Snapshot {
 	return task.Snapshot{
 		Key:   task.Key{Source: "tracker.example", RepositoryID: "0012", IssueID: "0034", LabelEventID: "0056"},
 		Title: "Fix owner's view", Body: "line one\n'); DROP TABLE tasks; --",
-		AcceptanceCriteria: "Show all items", DefaultBranch: "main", CommitSHA: "deadbeef",
+		AcceptanceCriteria: "Show all items", DefaultBranch: "main", RepositoryRevision: "rev-0012",
 	}
 }
 
@@ -66,9 +66,9 @@ func TestEnqueue(t *testing.T) {
 		var got task.Snapshot
 		var gotState string
 		err := db.QueryRow(`SELECT source, repository_id, issue_id, label_event_id,
-			title, body, acceptance_criteria, default_branch, commit_sha, state FROM tasks`).Scan(
+			title, body, acceptance_criteria, default_branch, repository_revision, state FROM tasks`).Scan(
 			&got.Key.Source, &got.Key.RepositoryID, &got.Key.IssueID, &got.Key.LabelEventID,
-			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.DefaultBranch, &got.CommitSHA, &gotState)
+			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.DefaultBranch, &got.RepositoryRevision, &gotState)
 		if err != nil {
 			t.Fatal(err)
 		}

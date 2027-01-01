@@ -22,14 +22,14 @@ const schema = `CREATE TABLE IF NOT EXISTS tasks (
 	body TEXT NOT NULL,
 	acceptance_criteria TEXT NOT NULL,
 	default_branch TEXT NOT NULL,
-	commit_sha TEXT NOT NULL,
+	repository_revision TEXT NOT NULL,
 	state TEXT NOT NULL,
 	PRIMARY KEY (source, repository_id, issue_id, label_event_id)
 )`
 
 const enqueue = `INSERT INTO tasks (
 	source, repository_id, issue_id, label_event_id, title, body,
-	acceptance_criteria, default_branch, commit_sha, state
+	acceptance_criteria, default_branch, repository_revision, state
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
 ON CONFLICT (source, repository_id, issue_id, label_event_id) DO NOTHING`
 
@@ -61,7 +61,7 @@ func (s *Store) Enqueue(ctx context.Context, snapshot task.Snapshot) (bool, erro
 
 	key := snapshot.Key
 	result, err := s.db.ExecContext(ctx, enqueue, key.Source, key.RepositoryID, key.IssueID, key.LabelEventID,
-		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.CommitSHA)
+		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.RepositoryRevision)
 	if err != nil {
 		return false, storageError(err, "could not queue task")
 	}

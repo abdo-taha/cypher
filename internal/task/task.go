@@ -23,7 +23,7 @@ type Snapshot struct {
 	Body               string
 	AcceptanceCriteria string
 	DefaultBranch      string
-	CommitSHA          string
+	RepositoryRevision string
 }
 
 // Validate checks required fields before storage. The caller verifies approval.
@@ -31,7 +31,7 @@ func (s Snapshot) Validate() error {
 	if strings.TrimSpace(s.Key.Source) == "" || strings.TrimSpace(s.Key.RepositoryID) == "" ||
 		strings.TrimSpace(s.Key.IssueID) == "" || strings.TrimSpace(s.Key.LabelEventID) == "" ||
 		strings.TrimSpace(s.Title) == "" || strings.TrimSpace(s.DefaultBranch) == "" ||
-		strings.TrimSpace(s.CommitSHA) == "" {
+		strings.TrimSpace(s.RepositoryRevision) == "" {
 		return apperr.New(apperrcodes.InvalidConfiguration, "incomplete task snapshot")
 	}
 	return nil
