@@ -10,6 +10,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
@@ -29,8 +30,8 @@ func TestDecodeDefaultsAndTrust(t *testing.T) {
 		t.Fatalf("unexpected settings: %+v", cfg)
 	}
 	for _, actor := range []string{"user-A7", "042", "9223372036854775808", "42"} {
-		event := issue.LabelEvent{ID: "1", ActorID: actor, Action: "labeled", Label: "agent-ready", CreatedAt: time.Unix(42, 0)}
-		i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
+		event := approval.Event{ID: "1", ActorID: actor, Action: approval.Applied, Trigger: "agent-ready", CreatedAt: time.Unix(42, 0)}
+		i := issue.Issue{Open: true, Labels: []string{event.Trigger}, History: approval.History{Complete: true, Events: []approval.Event{event}}}
 		if _, ok := cfg.Policy.Evaluate(i); ok != (actor != "42") {
 			t.Errorf("unexpected eligibility for %q", actor)
 		}
@@ -62,8 +63,8 @@ poll_seconds: 5
 	if cfg.Policy.PlanningReadyLabel() != "123" || cfg.PollInterval != 5*time.Second || cfg.PlannerTimeout != 10*time.Minute {
 		t.Fatalf("unexpected settings: %+v", cfg)
 	}
-	event := issue.LabelEvent{ID: "1", ActorID: "9007199254740993", Action: "labeled", Label: "123", CreatedAt: time.Unix(42, 0)}
-	i := issue.Issue{Open: true, Labels: []string{event.Label}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
+	event := approval.Event{ID: "1", ActorID: "9007199254740993", Action: approval.Applied, Trigger: "123", CreatedAt: time.Unix(42, 0)}
+	i := issue.Issue{Open: true, Labels: []string{event.Trigger}, History: approval.History{Complete: true, Events: []approval.Event{event}}}
 	if _, ok := cfg.Policy.Evaluate(i); !ok {
 		t.Fatal("trusted ID lost precision")
 	}

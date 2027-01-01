@@ -83,7 +83,7 @@ Introduce the boundaries in reviewable steps.
    delivery and upgrades with existing tasks.
 3. Move provider construction into bootstrap. Test unsupported types and a
    read-only watch using local fixtures with no database or planner.
-4. Translate provider events into common approval facts. Keep tests for
+4. Translate provider events into [common approval facts](0009-approval-events.md). Keep tests for
    revocation, ambiguous ordering, incomplete history and untrusted actors.
 5. Add capture using independent issue and repository fixtures. Recheck the
    issue content and approval before handing a snapshot to the queue.

@@ -6,14 +6,14 @@ import (
 	"fmt"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
-	"github.com/abdo-taha/cypher/internal/domain/issue"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 )
 
 // Candidate pairs an issue ID local to this watcher’s source with its approval event.
 // Subsequent scans may report the same event until the label changes.
 type Candidate struct {
 	IssueID string
-	Event   issue.LabelEvent
+	Event   approval.Event
 }
 
 // ScanResult can contain both candidates and errors from other issues.
@@ -39,7 +39,7 @@ func (w *Watcher) Scan(ctx context.Context) ScanResult {
 		if err := ctx.Err(); err != nil {
 			return ScanResult{Err: err}
 		}
-		history, err := w.source.LabelHistory(ctx, current.ID)
+		history, err := w.source.ApprovalHistory(ctx, current.ID)
 		if err != nil {
 			failures = append(failures, apperr.Wrap(err, fmt.Sprintf("issue #%s", current.ID)))
 			continue
