@@ -7,13 +7,14 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
 
-// Storage gives the command ownership of the queue's lifetime.
+// Storage owns the repositories used by one command.
 type Storage interface {
-	task.Queue
+	Tasks() task.Repository
 	io.Closer
 }
 
-// StorageProvider opens a queue on demand. The caller closes it after use.
+// StorageProvider opens storage on demand. Repeated calls in one command
+// share the same handle. The command closes it after all consumers stop.
 type StorageProvider interface {
 	Open(ctx context.Context) (Storage, error)
 }

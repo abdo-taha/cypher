@@ -19,15 +19,14 @@ unsupported providers before starting external work.
 
 [Application ports](../../internal/application/ports/) define the shared contracts.
 Bootstrap supplies implementations for configured providers and returns
-configuration errors on use for omitted providers. The storage contract adds
-resource cleanup to the domain's [task.Queue](../../internal/domain/task/queue.go).
+configuration errors on use for omitted providers. The storage contract exposes domain repositories and owns their lifetime as described in [ADR-0008](0008-task-repository.md).
 
 Watch uses the issue source alone. The `RepositorySource` interface exposes
 `providers.Repository.Resolve(ctx)` to resolve the target by its
 stable repository ID even when that repository has issues disabled. Both
 GitHub adapters use the same [read-only CLI integration](../../internal/infrastructure/integration/github/api.go).
 
-The `StorageProvider` interface exposes `providers.Storage.Open(ctx)`. The [SQLite opener](../../internal/infrastructure/storage/sqlite/open.go)
+The `StorageProvider` interface exposes `providers.Storage.Open(ctx)`. The [SQLite opener](../../internal/infrastructure/storage/sqlite/database.go)
 creates the parent directory, configures the connection pool and runs
 [migrations](0005-sqlite-migrations.md). It closes the handle on startup
 failure. On success the caller closes the returned storage. Tests and callers

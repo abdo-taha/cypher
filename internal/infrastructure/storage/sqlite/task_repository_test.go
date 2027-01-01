@@ -25,14 +25,14 @@ func openDB(t *testing.T, path string) *sql.DB {
 	return db
 }
 
-func openStore(t *testing.T, path string) (*sql.DB, *Store) {
+func openTasks(t *testing.T, path string) (*sql.DB, task.Repository) {
 	t.Helper()
 	db := openDB(t, path)
-	store, err := New(context.Background(), db)
+	database, err := New(context.Background(), db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return db, store
+	return db, database.Tasks()
 }
 
 func example() task.Snapshot {
@@ -50,15 +50,15 @@ func example() task.Snapshot {
 func TestEnqueue(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "tasks.db")
-	db, store := openStore(t, path)
+	db, tasks := openTasks(t, path)
 	original := example()
 	type outcome struct {
 		created bool
 		err     error
 	}
 	results := make(chan outcome, 2)
-	otherDB, otherStore := openStore(t, path)
-	for _, writer := range []*Store{store, otherStore} {
+	otherDB, otherTasks := openTasks(t, path)
+	for _, writer := range []task.Repository{tasks, otherTasks} {
 		go func() {
 			created, err := writer.Enqueue(ctx, original)
 			results <- outcome{created, err}
@@ -99,11 +99,11 @@ func TestEnqueue(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, store = openStore(t, path)
+	db, tasks = openTasks(t, path)
 	edited := original
 	edited.Body = "edited after approval"
 	edited.RepositoryRevision = "new-revision"
-	if created, err := store.Enqueue(ctx, edited); err != nil || created {
+	if created, err := tasks.Enqueue(ctx, edited); err != nil || created {
 		t.Fatalf("duplicate created=%v err=%v", created, err)
 	}
 	check("AwaitingApproval")
@@ -124,46 +124,46 @@ func TestEnqueue(t *testing.T) {
 			edited := original
 			change(&edited.Key)
 			edited.Body, edited.AcceptanceCriteria = "", ""
-			if created, err := store.Enqueue(ctx, edited); err != nil || !created {
+			if created, err := tasks.Enqueue(ctx, edited); err != nil || !created {
 				t.Fatalf("key=%+v created=%v err=%v", edited.Key, created, err)
 			}
 		})
 	}
 }
 
-func TestStoreErrors(t *testing.T) {
+func TestTaskRepositoryErrors(t *testing.T) {
 	ctx := context.Background()
 	if _, err := New(ctx, nil); err == nil {
 		t.Fatal("accepted a nil database")
 	}
-	db, store := openStore(t, filepath.Join(t.TempDir(), "tasks.db"))
+	db, tasks := openTasks(t, filepath.Join(t.TempDir(), "tasks.db"))
 	invalid := example()
 	invalid.Title = " "
 	var appErr *apperr.Error
-	if created, err := store.Enqueue(ctx, invalid); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.InvalidConfiguration {
+	if created, err := tasks.Enqueue(ctx, invalid); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.InvalidConfiguration {
 		t.Fatalf("invalid snapshot created=%v err=%v", created, err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := store.Enqueue(canceled, example()); !errors.Is(err, context.Canceled) {
+	if _, err := tasks.Enqueue(canceled, example()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("lost cancellation: %v", err)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if created, err := store.Enqueue(ctx, example()); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
+	if created, err := tasks.Enqueue(ctx, example()); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
 		t.Fatalf("closed database created=%v err=%v", created, err)
 	}
 }
 
 func TestRejectedInsertDoesNotReserveKey(t *testing.T) {
 	ctx := context.Background()
-	db, store := openStore(t, filepath.Join(t.TempDir(), "tasks.db"))
+	db, tasks := openTasks(t, filepath.Join(t.TempDir(), "tasks.db"))
 	if _, err := db.Exec("CREATE TRIGGER reject_insert BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'private'); END"); err != nil {
 		t.Fatal(err)
 	}
 	var appErr *apperr.Error
-	if created, err := store.Enqueue(ctx, example()); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
+	if created, err := tasks.Enqueue(ctx, example()); created || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
 		t.Fatalf("rejected insert created=%v err=%v", created, err)
 	}
 	if strings.Contains(appErr.Error(), "private") {
@@ -172,7 +172,7 @@ func TestRejectedInsertDoesNotReserveKey(t *testing.T) {
 	if _, err := db.Exec("DROP TRIGGER reject_insert"); err != nil {
 		t.Fatal(err)
 	}
-	if created, err := store.Enqueue(ctx, example()); !created || err != nil {
+	if created, err := tasks.Enqueue(ctx, example()); !created || err != nil {
 		t.Fatalf("retry created=%v err=%v", created, err)
 	}
 }
