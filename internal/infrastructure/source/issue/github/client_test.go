@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/abdo-taha/cypher/internal/application/watcher"
+	"github.com/abdo-taha/cypher/internal/application/ports"
 	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
@@ -46,7 +46,7 @@ func TestReadIssuesAndEvaluate(t *testing.T) {
 		}
 	}
 	ctx := context.Background()
-	var source watcher.IssueSource = c
+	var source ports.IssueReader = c
 	policy, err := planning.NewPolicy("agent-ready", []string{"42"})
 	if err != nil {
 		t.Fatal(err)

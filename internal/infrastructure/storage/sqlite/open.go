@@ -10,12 +10,31 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/application/ports"
 )
 
 // Database owns the handle opened by Open. New still accepts a borrowed handle.
 type Database struct{ *Store }
 
-func ValidatePath(path string) error {
+// Provider holds a validated filename without opening the database.
+type Provider struct{ path string }
+
+func NewProvider(path string) (*Provider, error) {
+	if err := validatePath(path); err != nil {
+		return nil, err
+	}
+	return &Provider{path: path}, nil
+}
+
+func (p *Provider) Open(ctx context.Context) (ports.Storage, error) {
+	db, err := Open(ctx, p.path)
+	if err != nil {
+		return nil, err
+	}
+	return db, nil
+}
+
+func validatePath(path string) error {
 	if strings.TrimSpace(path) == "" || strings.ContainsRune(path, 0) {
 		return apperr.New(apperrcodes.InvalidConfiguration, "storage.path must be a SQLite file path")
 	}
@@ -24,7 +43,7 @@ func ValidatePath(path string) error {
 
 // Open treats path as a filename and applies connection settings on every open.
 func Open(ctx context.Context, path string) (*Database, error) {
-	if err := ValidatePath(path); err != nil {
+	if err := validatePath(path); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {

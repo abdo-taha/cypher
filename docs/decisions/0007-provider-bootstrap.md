@@ -17,6 +17,11 @@ YAML document. [Bootstrap](../../internal/bootstrap/providers.go) selects each
 configured adapter by type. Constructors check local arguments. Reject
 unsupported providers before starting external work.
 
+[Application ports](../../internal/application/ports/) define the shared contracts.
+Bootstrap supplies implementations for configured providers and returns
+configuration errors on use for omitted providers. The storage contract adds
+resource cleanup to the domain's [task.Queue](../../internal/domain/task/queue.go).
+
 Watch uses the issue source alone. The `RepositorySource` interface exposes
 `providers.Repository.Resolve(ctx)` to resolve the target by its
 stable repository ID even when that repository has issues disabled. Both

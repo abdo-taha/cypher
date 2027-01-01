@@ -1,5 +1,5 @@
-// Package watcher polls a repository for issues eligible for planning.
-package watcher
+// Package ports defines shared application dependencies using domain types.
+package ports
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
-// IssueSource reads issues and label changes within one tracker scope.
-type IssueSource interface {
+// IssueReader reads issues and label changes within one tracker scope.
+type IssueReader interface {
 	// OpenIssues lists open issues carrying label, excluding pull requests.
 	OpenIssues(ctx context.Context, label string) ([]issue.Issue, error)
 
@@ -22,8 +22,8 @@ type SourceValidator interface {
 	Validate(ctx context.Context) error
 }
 
-// Source combines the capabilities needed to start and run a watcher.
-type Source interface {
-	IssueSource
+// IssueSource combines the capabilities needed to start and run a watcher.
+type IssueSource interface {
+	IssueReader
 	SourceValidator
 }

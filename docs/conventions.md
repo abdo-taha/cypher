@@ -79,7 +79,9 @@ For example, [bootstrap](../internal/bootstrap/providers.go) selects the issue s
 
 Before implementing an external integration, define the smallest interface the consuming package needs. Use domain types in its method signatures and document what a successful result guarantees. Pass the interface to the consumer and keep provider details in the implementation.
 
-For example, [watcher.IssueSource](../internal/application/watcher/source.go) exposes issue listing and label history. The [GitHub client](../internal/infrastructure/source/issue/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
+Keep contracts specific to a single use case with its consumer. Put shared application contracts in [application/ports](../internal/application/ports/). Domain contracts such as `task.Queue` stay with their models. Bootstrap selects implementations and infrastructure supplies them. This lets application code use the contracts without importing either package.
+
+For example, [ports.IssueSource](../internal/application/ports/issue_source.go) combines issue listing, label history and source validation. The [GitHub client](../internal/infrastructure/source/issue/github/client.go) handles CLI arguments, JSON and pagination. Its tests exercise both operations through the interface so a signature mismatch fails at compile time.
 
 Keep storage details inside the backend adapter. For example, the [SQLite adapter](../internal/infrastructure/storage/sqlite/store.go) implements [task.Queue](../internal/domain/task/queue.go) and calls `snapshot.Validate()`. This lets another backend reuse the same validation rules and keeps driver types out of the queue contract. See [ADR-0004](decisions/0004-queue-snapshots.md).
 
