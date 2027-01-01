@@ -6,7 +6,7 @@
 
 Today the [watch command](../../cmd/cypher/watch.go) builds a GitHub client
 from one repository setting. That repository supplies the issues and is
-implicitly the target for planning. The [task key](../../internal/task/task.go)
+implicitly the target for planning. The [task key](../../internal/domain/task/task.go)
 has one source and one repository ID.
 
 Consider a team that tracks work in ClickUp and keeps code on GitHub. The

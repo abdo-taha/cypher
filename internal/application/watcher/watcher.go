@@ -7,7 +7,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/planning"
+	"github.com/abdo-taha/cypher/internal/domain/planning"
 )
 
 type Watcher struct {

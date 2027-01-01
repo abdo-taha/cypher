@@ -4,7 +4,7 @@ package watcher
 import (
 	"context"
 
-	"github.com/abdo-taha/cypher/internal/issue"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
 // IssueSource reads issues and label changes from one repository.

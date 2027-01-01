@@ -10,9 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/abdo-taha/cypher/internal/application/watcher"
 	"github.com/abdo-taha/cypher/internal/config"
-	"github.com/abdo-taha/cypher/internal/github"
-	"github.com/abdo-taha/cypher/internal/watcher"
+	"github.com/abdo-taha/cypher/internal/infrastructure/source/issue/github"
 )
 
 const watchUsage = `Usage: cypher watch [options]

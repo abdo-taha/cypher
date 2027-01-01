@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
-	"github.com/abdo-taha/cypher/internal/issue"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
 // Candidate identifies an eligible issue and the event that authorized it.

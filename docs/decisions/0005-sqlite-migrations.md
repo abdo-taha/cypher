@@ -10,7 +10,7 @@ can therefore cause the first enqueue to fail after startup.
 
 ## Decision
 
-The [SQLite adapter](../../internal/storage/sqlite/migrate.go) runs
+The [SQLite adapter](../../internal/infrastructure/storage/sqlite/migrate.go) runs
 [Goose](https://github.com/pressly/goose) against the caller's database handle
 before returning a store. Embed numbered SQL files in the binary and use
 `goose_db_version` as the single migration history. Each migration runs in its
@@ -18,7 +18,7 @@ own transaction. A failure rolls back that migration and stops initialization.
 The next startup resumes from the last committed version. Reject databases
 newer than the migrations bundled with Cypher.
 
-[Migration 001](../../internal/storage/sqlite/migrations/001_create_tasks.sql)
+[Migration 001](../../internal/infrastructure/storage/sqlite/migrations/001_create_tasks.sql)
 creates the current tasks table or checks that an unversioned table has the
 required columns. Older prototypes lacking source or revision fields need
 explicit conversion. Cypher cannot infer missing source identities safely.
