@@ -38,6 +38,8 @@ case "$*" in
  repos/support/issues/issues/7) printf '%s' "$DETAILS" ;;
  repos/code/target) echo '{"id":202,"full_name":"code/target","has_issues":false,"default_branch":"release/v1"}' ;;
  repos/code/target/branches/release%2Fv1) printf '%s' "$BRANCH" ;;
+ repos/code/target/branches/release%2F1.2) printf '%s' "$RELEASE" ;;
+ repos/code/target/branches/missing) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
  *) exit 1 ;;
 esac
 `
@@ -76,10 +78,46 @@ esac
 	want := task.Snapshot{
 		Key:   task.Key{Issue: issue.Ref{Source: "github.com", ProjectID: "101", ID: "7"}, Repository: repository.Ref{Source: "github.com", ID: "202"}, ApprovalEventID: "123"},
 		Title: "Task", Body: "Text\n## Acceptance Criteria\n- pass\n## Notes\nignore", AcceptanceCriteria: "- pass",
-		DefaultBranch: "release/v1", RepositoryRevision: sha,
+		TargetBranch: "release/v1", RepositoryRevision: sha,
 	}
 	if err != nil || !verified || got != want {
 		t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
+	}
+	for _, tc := range []struct {
+		name, branch, reply string
+		code                apperrcodes.Code
+	}{
+		{"configured branch", "release/1.2", `{"name":"release/1.2","commit":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}`, ""},
+		{"missing branch", "missing", "", apperrcodes.ResourceUnavailable},
+		{"redirected branch", "release/1.2", branch, apperrcodes.InvalidResponse},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("RELEASE", tc.reply)
+			custom := cfg
+			custom.Repository.Branch = tc.branch
+			providers, err := New(custom)
+			if err != nil {
+				t.Fatal(err)
+			}
+			service, err := taskapp.New(providers.Issues, providers.Repository, policy)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot, ok, err := service.CaptureSnapshot(ctx, scan.Candidates[0])
+			if tc.code != "" {
+				var failure *apperr.Error
+				if snapshot != (task.Snapshot{}) || ok || !errors.As(err, &failure) || failure.Code != tc.code {
+					t.Fatalf("got %+v ok=%v err=%v", snapshot, ok, err)
+				}
+				return
+			}
+			expected := want
+			expected.TargetBranch = tc.branch
+			expected.RepositoryRevision = strings.Repeat("a", 40)
+			if err != nil || !ok || snapshot != expected {
+				t.Fatalf("got %+v ok=%v err=%v", snapshot, ok, err)
+			}
+		})
 	}
 	for _, tc := range []struct{ name, key, value string }{
 		{"wrong issue", "DETAILS", strings.Replace(details, `"number":7`, `"number":8`, 1)},

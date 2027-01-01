@@ -9,7 +9,7 @@ import (
 
 const enqueue = `INSERT INTO tasks (
 	issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
-	acceptance_criteria, default_branch, repository_revision, state
+	acceptance_criteria, target_branch, repository_revision, state
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
 ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
 
@@ -31,7 +31,7 @@ func (r *TaskRepository) Enqueue(ctx context.Context, snapshot task.Snapshot) (b
 	result, err := r.db.ExecContext(ctx, enqueue,
 		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
 		key.Repository.Source, key.Repository.ID, key.ApprovalEventID,
-		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.RepositoryRevision)
+		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.TargetBranch, snapshot.RepositoryRevision)
 	if err != nil {
 		return false, storageError(err, "could not queue task")
 	}

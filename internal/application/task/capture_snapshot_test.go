@@ -39,7 +39,7 @@ func (r *tracker) ApprovalHistory(_ context.Context, id string) (approval.Histor
 
 type target func() (repository.Revision, error)
 
-func (f target) DefaultRevision(context.Context) (repository.Revision, error) { return f() }
+func (f target) TargetRevision(context.Context) (repository.Revision, error) { return f() }
 
 func fixture(t *testing.T) (*tracker, watcher.Candidate, planning.Policy) {
 	t.Helper()
@@ -89,7 +89,7 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 			repo := target(func() (repository.Revision, error) {
 				r.calls += "target "
 				tc.change(r)
-				return repository.Revision{Ref: ref, DefaultBranch: "stable", ID: "rev-001"}, nil
+				return repository.Revision{Ref: ref, TargetBranch: "stable", ID: "rev-001"}, nil
 			})
 			s, err := New(r, repo, policy)
 			if err != nil {
@@ -100,7 +100,7 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 			if tc.verified {
 				want = task.Snapshot{
 					Key:   task.Key{Issue: issue.Ref{Source: "tracker", ProjectID: "0001", ID: "T-007"}, Repository: ref, ApprovalEventID: "evt-02"},
-					Title: "Title", Body: " raw\n", AcceptanceCriteria: "- pass", DefaultBranch: "stable", RepositoryRevision: "rev-001",
+					Title: "Title", Body: " raw\n", AcceptanceCriteria: "- pass", TargetBranch: "stable", RepositoryRevision: "rev-001",
 				}
 			}
 			if !errors.Is(err, tc.wantErr) || verified != tc.verified || got != want {
@@ -162,7 +162,7 @@ func TestCanceledDuringRevisionRead(t *testing.T) {
 	defer cancel()
 	repo := target(func() (repository.Revision, error) {
 		cancel()
-		return repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, DefaultBranch: "main", ID: "sha-01"}, nil
+		return repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "sha-01"}, nil
 	})
 	s, err := New(r, repo, policy)
 	if err != nil {

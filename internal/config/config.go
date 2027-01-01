@@ -21,8 +21,15 @@ type IssueSource struct {
 }
 
 type Repository struct {
-	Type string `yaml:"type"`
-	Name string `yaml:"name"`
+	Type   string
+	Name   string
+	Branch string
+}
+
+type repositorySettings struct {
+	Type   string  `yaml:"type"`
+	Name   string  `yaml:"name"`
+	Branch *string `yaml:"branch"`
 }
 
 type Storage struct {
@@ -55,11 +62,11 @@ func Load(path string) (Config, error) {
 }
 
 type settings struct {
-	IssueSource IssueSource      `yaml:"issue_source"`
-	Repository  *Repository      `yaml:"repository"`
-	Storage     *Storage         `yaml:"storage"`
-	Planning    planningSettings `yaml:"planning"`
-	PollSeconds int              `yaml:"poll_seconds"`
+	IssueSource IssueSource         `yaml:"issue_source"`
+	Repository  *repositorySettings `yaml:"repository"`
+	Storage     *Storage            `yaml:"storage"`
+	Planning    planningSettings    `yaml:"planning"`
+	PollSeconds int                 `yaml:"poll_seconds"`
 }
 
 type planningSettings struct {
@@ -92,7 +99,13 @@ func (s *settings) validate() (Config, error) {
 		if strings.TrimSpace(s.Repository.Type) == "" {
 			return Config{}, invalid("repository.type is required")
 		}
-		target = *s.Repository
+		target = Repository{Type: s.Repository.Type, Name: s.Repository.Name}
+		if s.Repository.Branch != nil {
+			if strings.TrimSpace(*s.Repository.Branch) == "" {
+				return Config{}, invalid("repository.branch cannot be blank")
+			}
+			target.Branch = *s.Repository.Branch
+		}
 	}
 	var storage Storage
 	if s.Storage != nil {

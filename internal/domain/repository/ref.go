@@ -7,9 +7,9 @@ type Ref struct {
 	ID     string
 }
 
-// Revision pins the configured repository's default branch at capture time.
+// Revision pins the configured repository's target branch at capture time.
 type Revision struct {
-	Ref           Ref
-	DefaultBranch string
-	ID            string
+	Ref          Ref
+	TargetBranch string
+	ID           string
 }

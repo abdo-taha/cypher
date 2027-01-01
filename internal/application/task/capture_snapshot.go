@@ -22,7 +22,7 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 		return task.Snapshot{}, false, err
 	}
 
-	revision, err := s.target.DefaultRevision(ctx)
+	revision, err := s.target.TargetRevision(ctx)
 	if err != nil {
 		return task.Snapshot{}, false, apperr.Wrap(err, "read default revision")
 	}
@@ -31,7 +31,7 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 		Title:              first.Content.Title,
 		Body:               first.Content.Body,
 		AcceptanceCriteria: first.Content.AcceptanceCriteria,
-		DefaultBranch:      revision.DefaultBranch,
+		TargetBranch:       revision.TargetBranch,
 		RepositoryRevision: revision.ID,
 	}
 	if err := snapshot.Validate(); err != nil {

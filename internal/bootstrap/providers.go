@@ -65,7 +65,7 @@ func repositorySource(cfg config.Repository) (RepositoryProvider, error) {
 	case "":
 		return missingRepository{}, nil
 	case "github":
-		client, err := githubrepo.NewClient(cfg.Name)
+		client, err := githubrepo.NewClient(cfg.Name, cfg.Branch)
 		if err != nil {
 			return nil, apperr.Wrap(err, "repository.name")
 		}
@@ -92,7 +92,7 @@ func (missingRepository) Resolve(context.Context) (repository.Ref, error) {
 	return repository.Ref{}, invalid("repository is required")
 }
 
-func (missingRepository) DefaultRevision(context.Context) (repository.Revision, error) {
+func (missingRepository) TargetRevision(context.Context) (repository.Revision, error) {
 	return repository.Revision{}, invalid("repository is required")
 }
 

@@ -56,7 +56,7 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkVersion(t, db, 2)
+			checkVersion(t, db, 3)
 			original := example()
 			original.Key.Issue.Source = "github.com"
 			original.Key.Issue.ProjectID = "0012"
@@ -66,12 +66,42 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			}
 			var count int
 			err = db.QueryRow(`SELECT count(*) FROM tasks WHERE title='title' AND body='body'
-				AND acceptance_criteria='criteria' AND default_branch='main'
+				AND acceptance_criteria='criteria' AND target_branch='main'
 				AND repository_revision='rev' AND state='AwaitingApproval'`).Scan(&count)
 			if err != nil || count != 1 {
 				t.Fatalf("preserved tasks=%d err=%v", count, err)
 			}
 		})
+	}
+}
+
+func TestUpgradeTargetBranch(t *testing.T) {
+	ctx := context.Background()
+	db := legacyDB(t)
+	files := fstest.MapFS{}
+	for _, path := range []string{"migrations/001_create_tasks.sql", "migrations/002_separate_task_identities.sql"} {
+		data, err := migrations.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[path] = &fstest.MapFile{Data: data}
+	}
+	if err := migrate(ctx, db, files); err != nil {
+		t.Fatal(err)
+	}
+	checkVersion(t, db, 2)
+	if _, err := db.Exec("UPDATE tasks SET default_branch='stable/v1'"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := New(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		checkVersion(t, db, 3)
+	}
+	var branch string
+	if err := db.QueryRow("SELECT target_branch FROM tasks WHERE repository_revision='rev' AND state='AwaitingApproval'").Scan(&branch); err != nil || branch != "stable/v1" {
+		t.Fatalf("branch=%q err=%v", branch, err)
 	}
 }
 
