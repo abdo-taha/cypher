@@ -2,7 +2,7 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — `cypher watch` reports issues eligible for planning. The internal [capture service](internal/application/capture/capture.go) verifies snapshots, and the SQLite queue can store them. The CLI does not yet capture snapshots, open a database or call Codex.
+**Development status** — `cypher watch` reports issues eligible for planning. The internal [task service](internal/application/task/capture_snapshot.go) captures and verifies snapshots, and the SQLite queue can store them. The CLI does not yet capture snapshots, open a database or call Codex.
 
 ## Build and run
 

@@ -1,4 +1,4 @@
-package capture
+package task
 
 import (
 	"context"
@@ -59,7 +59,7 @@ func fixture(t *testing.T) (*tracker, watcher.Candidate, planning.Policy) {
 	return r, watcher.Candidate{IssueID: "T-007", Event: event}, policy
 }
 
-func TestSnapshotRechecks(t *testing.T) {
+func TestCaptureSnapshotRechecks(t *testing.T) {
 	failed := errors.New("read failed")
 	for _, tc := range []struct {
 		name     string
@@ -95,7 +95,7 @@ func TestSnapshotRechecks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, verified, err := s.Snapshot(context.Background(), candidate)
+			got, verified, err := s.CaptureSnapshot(context.Background(), candidate)
 			var want task.Snapshot
 			if tc.verified {
 				want = task.Snapshot{
@@ -125,11 +125,11 @@ func TestRejectBeforeTargetRead(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := s.Snapshot(ctx, candidate); !errors.Is(err, context.Canceled) || r.calls != "" {
+	if _, _, err := s.CaptureSnapshot(ctx, candidate); !errors.Is(err, context.Canceled) || r.calls != "" {
 		t.Fatalf("calls=%s err=%v", r.calls, err)
 	}
 	candidate.Event.ID = "old"
-	if got, ok, err := s.Snapshot(context.Background(), candidate); ok || err != nil || got != (task.Snapshot{}) {
+	if got, ok, err := s.CaptureSnapshot(context.Background(), candidate); ok || err != nil || got != (task.Snapshot{}) {
 		t.Fatalf("stale candidate: %+v %v %v", got, ok, err)
 	}
 }
@@ -151,7 +151,7 @@ func TestReaderFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok, err := s.Snapshot(context.Background(), candidate); ok || got != (task.Snapshot{}) || !errors.Is(err, failed) {
+	if got, ok, err := s.CaptureSnapshot(context.Background(), candidate); ok || got != (task.Snapshot{}) || !errors.Is(err, failed) {
 		t.Fatalf("got %+v %v %v", got, ok, err)
 	}
 }
@@ -168,7 +168,7 @@ func TestCanceledDuringRevisionRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, verified, err := s.Snapshot(ctx, candidate)
+	got, verified, err := s.CaptureSnapshot(ctx, candidate)
 	if !errors.Is(err, context.Canceled) || verified || got != (task.Snapshot{}) || r.calls != "issue history " {
 		t.Fatalf("got %+v verified=%v err=%v calls=%s", got, verified, err, r.calls)
 	}

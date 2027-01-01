@@ -10,7 +10,9 @@ someone can edit the issue, remove its label or apply it again.
 
 ## Decision
 
-[Capture](../../internal/application/capture/capture.go) uses independent
+The task service implements [`CaptureSnapshot`](../../internal/application/task/capture_snapshot.go).
+The [domain snapshot](../../internal/domain/task/snapshot.go) owns field validation.
+The service coordinates independent
 [readers](../../internal/application/ports/) selected by bootstrap. Use the
 same tracker and planning policy that produced the candidate.
 
@@ -31,7 +33,7 @@ criteria. Other formats remain in the body.
 
 A stale candidate yields no snapshot. A read failure yields an error and no
 snapshot. A new approval requires its own candidate. The caller can submit
-a verified snapshot to the task repository. Capture leaves storage and
+a verified snapshot to the task repository. The task service leaves storage and
 planning to the caller, and watch remains read-only.
 
 Separate requests cannot detect edits before the first read or guarantee

@@ -18,6 +18,14 @@ event, eligible := planningPolicy.Evaluate(issue)
 
 Here, `eligible` means the issue qualifies for planning. Use the returned event for deduplication only when eligibility is true. Choose boolean names that make this distinction clear.
 
+Group task operations under the [task application service](../internal/application/task/). Name the operation for what it does and what it produces.
+
+```go
+snapshot, verified, err := taskService.CaptureSnapshot(ctx, candidate)
+```
+
+The service coordinates the reads. The [domain snapshot](../internal/domain/task/snapshot.go) defines the data and validates its fields without external I/O.
+
 Let the package name supply context too. Prefer `github.Client` and `github.NewClient` over repeating the provider name. Use short, consistent receiver names such as `c` for `*Client`. Choose descriptive names for local variables when several roles are in scope.
 
 ## Keep facts, rules and actions separate

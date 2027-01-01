@@ -11,7 +11,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
-	"github.com/abdo-taha/cypher/internal/application/capture"
+	taskapp "github.com/abdo-taha/cypher/internal/application/task"
 	"github.com/abdo-taha/cypher/internal/application/watcher"
 	"github.com/abdo-taha/cypher/internal/config"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
@@ -68,11 +68,11 @@ esac
 	if scan.Err != nil || len(scan.Candidates) != 1 {
 		t.Fatalf("scan=%+v", scan)
 	}
-	s, err := capture.New(p.Issues, p.Repository, policy)
+	taskService, err := taskapp.New(p.Issues, p.Repository, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, verified, err := s.Snapshot(ctx, scan.Candidates[0])
+	got, verified, err := taskService.CaptureSnapshot(ctx, scan.Candidates[0])
 	want := task.Snapshot{
 		Key:   task.Key{Issue: issue.Ref{Source: "github.com", ProjectID: "101", ID: "7"}, Repository: repository.Ref{Source: "github.com", ID: "202"}, ApprovalEventID: "123"},
 		Title: "Task", Body: "Text\n## Acceptance Criteria\n- pass\n## Notes\nignore", AcceptanceCriteria: "- pass",
@@ -90,7 +90,7 @@ esac
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.key, tc.value)
-			got, ok, err := s.Snapshot(ctx, scan.Candidates[0])
+			got, ok, err := taskService.CaptureSnapshot(ctx, scan.Candidates[0])
 			var failure *apperr.Error
 			if got != (task.Snapshot{}) || ok || !errors.As(err, &failure) || failure.Code != apperrcodes.InvalidResponse {
 				t.Fatalf("got %+v ok=%v err=%v", got, ok, err)
