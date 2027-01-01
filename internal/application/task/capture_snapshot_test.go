@@ -15,23 +15,23 @@ import (
 )
 
 type tracker struct {
-	details             issue.Details
+	current             issue.Issue
 	history             approval.History
 	readErr, historyErr error
 	calls               string
 }
 
-func (r *tracker) ReadIssue(_ context.Context, id string) (issue.Details, error) {
+func (r *tracker) ReadIssue(_ context.Context, id string) (issue.Issue, error) {
 	r.calls += "issue "
-	if id != r.details.ID {
-		return issue.Details{}, errors.New("unexpected issue")
+	if id != r.current.ID {
+		return issue.Issue{}, errors.New("unexpected issue")
 	}
-	return r.details, r.readErr
+	return r.current, r.readErr
 }
 
 func (r *tracker) ApprovalHistory(_ context.Context, id string) (approval.History, error) {
 	r.calls += "history "
-	if id != r.details.ID {
+	if id != r.current.ID {
 		return approval.History{}, errors.New("unexpected issue")
 	}
 	return r.history, r.historyErr
@@ -49,8 +49,8 @@ func fixture(t *testing.T) (*tracker, watcher.Candidate, planning.Policy) {
 	}
 	event := approval.Event{ID: "evt-02", ActorID: "u-01", Trigger: "ready", Action: approval.Applied, CreatedAt: time.Unix(123, 0)}
 	r := &tracker{
-		details: issue.Details{
-			Issue:  issue.Issue{ID: "T-007", Open: true, Labels: []string{"ready"}},
+		current: issue.Issue{
+			ID: "T-007", Open: true, Labels: []string{"ready"},
 			Source: "tracker", ProjectID: "0001",
 			Content: issue.Content{Title: "Title", Body: " raw\n", AcceptanceCriteria: "- pass"},
 		},
@@ -68,14 +68,14 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 		wantErr  error
 	}{
 		{"stable", func(*tracker) {}, true, nil},
-		{"different tracker", func(r *tracker) { r.details.Source = "other" }, false, nil},
-		{"different project", func(r *tracker) { r.details.ProjectID = "1" }, false, nil},
-		{"title edited", func(r *tracker) { r.details.Content.Title += " " }, false, nil},
-		{"body edited", func(r *tracker) { r.details.Content.Body = "raw" }, false, nil},
-		{"criteria edited", func(r *tracker) { r.details.Content.AcceptanceCriteria = "" }, false, nil},
-		{"closed", func(r *tracker) { r.details.Open = false }, false, nil},
-		{"pull request", func(r *tracker) { r.details.PullRequest = true }, false, nil},
-		{"label missing", func(r *tracker) { r.details.Labels = nil }, false, nil},
+		{"different tracker", func(r *tracker) { r.current.Source = "other" }, false, nil},
+		{"different project", func(r *tracker) { r.current.ProjectID = "1" }, false, nil},
+		{"title edited", func(r *tracker) { r.current.Content.Title += " " }, false, nil},
+		{"body edited", func(r *tracker) { r.current.Content.Body = "raw" }, false, nil},
+		{"criteria edited", func(r *tracker) { r.current.Content.AcceptanceCriteria = "" }, false, nil},
+		{"closed", func(r *tracker) { r.current.Open = false }, false, nil},
+		{"pull request", func(r *tracker) { r.current.PullRequest = true }, false, nil},
+		{"label missing", func(r *tracker) { r.current.Labels = nil }, false, nil},
 		{"incomplete history", func(r *tracker) { r.history.Complete = false }, false, nil},
 		{"revoked", func(r *tracker) { r.history.Events[0].Action = approval.Removed }, false, nil},
 		{"untrusted", func(r *tracker) { r.history.Events[0].ActorID = "other" }, false, nil},

@@ -18,32 +18,31 @@ type detailsResponse struct {
 	Body          json.RawMessage
 }
 
-func (c *Client) ReadIssue(ctx context.Context, id string) (issue.Details, error) {
+func (c *Client) ReadIssue(ctx context.Context, id string) (issue.Issue, error) {
 	if !validNumber(id) {
-		return issue.Details{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidConfiguration, "issue number must be positive")
 	}
 	repo, err := gh.ReadRepository(ctx, c.repository)
 	if err != nil {
-		return issue.Details{}, err
+		return issue.Issue{}, err
 	}
 	if repo.ID <= 0 {
-		return issue.Details{}, apperr.New(apperrcodes.InvalidResponse, "missing GitHub issue repository ID")
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidResponse, "missing GitHub issue repository ID")
 	}
 	var row detailsResponse
 	if err := gh.Read(ctx, "repos/"+c.repository+"/issues/"+id, &row); err != nil {
-		return issue.Details{}, apperr.Wrap(err, "read GitHub issue")
+		return issue.Issue{}, apperr.Wrap(err, "read GitHub issue")
 	}
 	var body string
 	if githubID(int64(row.Number)) != id || !strings.EqualFold(row.RepositoryURL, "https://api.github.com/repos/"+c.repository) ||
 		(row.State != "open" && row.State != "closed") || row.Labels == nil || strings.TrimSpace(row.Title) == "" || json.Unmarshal(row.Body, &body) != nil {
-		return issue.Details{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue details")
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidResponse, "invalid GitHub issue details")
 	}
-	return issue.Details{
-		Issue:     row.toIssue(),
-		Source:    gh.Host,
-		ProjectID: githubID(repo.ID),
-		Content:   issue.Content{Title: row.Title, Body: body, AcceptanceCriteria: acceptanceCriteria(body)},
-	}, nil
+	current := row.toIssue()
+	current.Source = gh.Host
+	current.ProjectID = githubID(repo.ID)
+	current.Content = issue.Content{Title: row.Title, Body: body, AcceptanceCriteria: acceptanceCriteria(body)}
+	return current, nil
 }
 
 // acceptanceCriteria reads the first explicit ATX section, including subheadings.

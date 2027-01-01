@@ -24,7 +24,7 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 
 	revision, err := s.target.TargetRevision(ctx)
 	if err != nil {
-		return task.Snapshot{}, false, apperr.Wrap(err, "read default revision")
+		return task.Snapshot{}, false, apperr.Wrap(err, "read target revision")
 	}
 	snapshot := task.Snapshot{
 		Key:                task.Key{Issue: first.Ref(), Repository: revision.Ref, ApprovalEventID: candidate.Event.ID},
@@ -45,27 +45,27 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 	return snapshot, true, nil
 }
 
-func (s *Service) readApproved(ctx context.Context, candidate watcher.Candidate) (issue.Details, bool, error) {
+func (s *Service) readApproved(ctx context.Context, candidate watcher.Candidate) (issue.Issue, bool, error) {
 	if err := ctx.Err(); err != nil {
-		return issue.Details{}, false, err
+		return issue.Issue{}, false, err
 	}
-	details, err := s.issues.ReadIssue(ctx, candidate.IssueID)
+	current, err := s.issues.ReadIssue(ctx, candidate.IssueID)
 	if err != nil {
-		return issue.Details{}, false, apperr.Wrap(err, "read issue")
+		return issue.Issue{}, false, apperr.Wrap(err, "read issue")
 	}
 	if err := ctx.Err(); err != nil {
-		return issue.Details{}, false, err
+		return issue.Issue{}, false, err
 	}
-	if details.ID != candidate.IssueID {
-		return issue.Details{}, false, apperr.New(apperrcodes.InvalidResponse, "unexpected issue identity")
+	if current.ID != candidate.IssueID {
+		return issue.Issue{}, false, apperr.New(apperrcodes.InvalidResponse, "unexpected issue identity")
 	}
-	details.History, err = s.issues.ApprovalHistory(ctx, details.ID)
+	current.History, err = s.issues.ApprovalHistory(ctx, current.ID)
 	if err != nil {
-		return issue.Details{}, false, apperr.Wrap(err, "read approval history")
+		return issue.Issue{}, false, apperr.Wrap(err, "read approval history")
 	}
 	if err := ctx.Err(); err != nil {
-		return issue.Details{}, false, err
+		return issue.Issue{}, false, err
 	}
-	event, eligible := s.policy.Evaluate(details.Issue)
-	return details, eligible && event == candidate.Event, nil
+	event, eligible := s.policy.Evaluate(current)
+	return current, eligible && event == candidate.Event, nil
 }

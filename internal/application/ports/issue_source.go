@@ -12,6 +12,7 @@ import (
 type IssueReader interface {
 	HistoryReader
 	// OpenIssues lists open issues carrying label, excluding pull requests.
+	// Callers cannot assume tracker scope or content is populated.
 	OpenIssues(ctx context.Context, label string) ([]issue.Issue, error)
 }
 
@@ -37,5 +38,6 @@ type IssueSource interface {
 // IssueDetailsReader reads current issue details and fresh evidence in the same scope.
 type IssueDetailsReader interface {
 	HistoryReader
-	ReadIssue(ctx context.Context, id string) (issue.Details, error)
+	// ReadIssue returns current state, labels, full tracker identity and content.
+	ReadIssue(ctx context.Context, id string) (issue.Issue, error)
 }
