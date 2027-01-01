@@ -14,10 +14,10 @@ import (
 )
 
 const enqueue = `INSERT INTO tasks (
-	source, repository_id, issue_id, label_event_id, title, body,
+	issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id, title, body,
 	acceptance_criteria, default_branch, repository_revision, state
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
-ON CONFLICT (source, repository_id, issue_id, label_event_id) DO NOTHING`
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Queued')
+ON CONFLICT (issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id) DO NOTHING`
 
 type Store struct {
 	db *sql.DB
@@ -46,7 +46,9 @@ func (s *Store) Enqueue(ctx context.Context, snapshot task.Snapshot) (bool, erro
 	}
 
 	key := snapshot.Key
-	result, err := s.db.ExecContext(ctx, enqueue, key.Source, key.RepositoryID, key.IssueID, key.LabelEventID,
+	result, err := s.db.ExecContext(ctx, enqueue,
+		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
+		key.Repository.Source, key.Repository.ID, key.ApprovalEventID,
 		snapshot.Title, snapshot.Body, snapshot.AcceptanceCriteria, snapshot.DefaultBranch, snapshot.RepositoryRevision)
 	if err != nil {
 		return false, storageError(err, "could not queue task")

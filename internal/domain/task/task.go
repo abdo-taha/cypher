@@ -6,14 +6,27 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
+	"github.com/abdo-taha/cypher/internal/domain/repository"
 )
 
-// Key identifies one approval, even if the repository is renamed.
+// Key identifies one approval for one target, independently of the revision.
 type Key struct {
-	Source       string // Stable provider or installation identifier.
-	RepositoryID string
-	IssueID      string
-	LabelEventID string
+	Issue           issue.Ref
+	Repository      repository.Ref
+	ApprovalEventID string
+}
+
+func (k Key) complete() bool {
+	for _, id := range []string{
+		k.Issue.Source, k.Issue.ProjectID, k.Issue.ID,
+		k.Repository.Source, k.Repository.ID, k.ApprovalEventID,
+	} {
+		if strings.TrimSpace(id) == "" {
+			return false
+		}
+	}
+	return true
 }
 
 // Snapshot holds the issue text and repository revision verified at capture.
@@ -28,8 +41,7 @@ type Snapshot struct {
 
 // Validate checks required fields before storage. The caller verifies approval.
 func (s Snapshot) Validate() error {
-	if strings.TrimSpace(s.Key.Source) == "" || strings.TrimSpace(s.Key.RepositoryID) == "" ||
-		strings.TrimSpace(s.Key.IssueID) == "" || strings.TrimSpace(s.Key.LabelEventID) == "" ||
+	if !s.Key.complete() ||
 		strings.TrimSpace(s.Title) == "" || strings.TrimSpace(s.DefaultBranch) == "" ||
 		strings.TrimSpace(s.RepositoryRevision) == "" {
 		return apperr.New(apperrcodes.InvalidConfiguration, "incomplete task snapshot")

@@ -10,6 +10,8 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
+	"github.com/abdo-taha/cypher/internal/domain/repository"
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
 
@@ -35,7 +37,11 @@ func openStore(t *testing.T, path string) (*sql.DB, *Store) {
 
 func example() task.Snapshot {
 	return task.Snapshot{
-		Key:   task.Key{Source: "tracker.example", RepositoryID: "0012", IssueID: "0034", LabelEventID: "0056"},
+		Key: task.Key{
+			Issue:           issue.Ref{Source: "tracker.example", ProjectID: "project-7", ID: "0034"},
+			Repository:      repository.Ref{Source: "code.example", ID: "0012"},
+			ApprovalEventID: "0056",
+		},
 		Title: "Fix owner's view", Body: "line one\n'); DROP TABLE tasks; --",
 		AcceptanceCriteria: "Show all items", DefaultBranch: "main", RepositoryRevision: "rev-0012",
 	}
@@ -71,9 +77,10 @@ func TestEnqueue(t *testing.T) {
 		}
 		var got task.Snapshot
 		var gotState string
-		err := db.QueryRow(`SELECT source, repository_id, issue_id, label_event_id,
+		err := db.QueryRow(`SELECT issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id,
 			title, body, acceptance_criteria, default_branch, repository_revision, state FROM tasks`).Scan(
-			&got.Key.Source, &got.Key.RepositoryID, &got.Key.IssueID, &got.Key.LabelEventID,
+			&got.Key.Issue.Source, &got.Key.Issue.ProjectID, &got.Key.Issue.ID,
+			&got.Key.Repository.Source, &got.Key.Repository.ID, &got.Key.ApprovalEventID,
 			&got.Title, &got.Body, &got.AcceptanceCriteria, &got.DefaultBranch, &got.RepositoryRevision, &gotState)
 		if err != nil {
 			t.Fatal(err)
@@ -95,20 +102,23 @@ func TestEnqueue(t *testing.T) {
 	db, store = openStore(t, path)
 	edited := original
 	edited.Body = "edited after approval"
+	edited.RepositoryRevision = "new-revision"
 	if created, err := store.Enqueue(ctx, edited); err != nil || created {
 		t.Fatalf("duplicate created=%v err=%v", created, err)
 	}
 	check("AwaitingApproval")
 
 	for name, change := range map[string]func(*task.Key){
-		"different source":         func(k *task.Key) { k.Source = "other.example" },
-		"repository leading zeros": func(k *task.Key) { k.RepositoryID = "12" },
-		"issue leading zeros":      func(k *task.Key) { k.IssueID = "34" },
-		"event leading zeros":      func(k *task.Key) { k.LabelEventID = "56" },
-		"uppercase issue":          func(k *task.Key) { k.IssueID = "PROJ-34" },
-		"lowercase issue":          func(k *task.Key) { k.IssueID = "proj-34" },
-		"nonnumeric repository":    func(k *task.Key) { k.RepositoryID = "project-a" },
-		"nonnumeric event":         func(k *task.Key) { k.LabelEventID = "evt-56" },
+		"different repository source": func(k *task.Key) { k.Repository.Source = "other.example" },
+		"different issue project":     func(k *task.Key) { k.Issue.ProjectID = "other" },
+		"different issue source":      func(k *task.Key) { k.Issue.Source = "other.example" },
+		"repository leading zeros":    func(k *task.Key) { k.Repository.ID = "12" },
+		"issue leading zeros":         func(k *task.Key) { k.Issue.ID = "34" },
+		"event leading zeros":         func(k *task.Key) { k.ApprovalEventID = "56" },
+		"uppercase issue":             func(k *task.Key) { k.Issue.ID = "PROJ-34" },
+		"lowercase issue":             func(k *task.Key) { k.Issue.ID = "proj-34" },
+		"nonnumeric repository":       func(k *task.Key) { k.Repository.ID = "project-a" },
+		"nonnumeric event":            func(k *task.Key) { k.ApprovalEventID = "evt-56" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			edited := original

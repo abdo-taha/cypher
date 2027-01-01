@@ -24,23 +24,71 @@ func checkVersion(t *testing.T, db *sql.DB, want int) {
 	}
 }
 
-func TestAdoptUnversionedTasks(t *testing.T) {
-	ctx := context.Background()
-	db, store := openStore(t, filepath.Join(t.TempDir(), "tasks.db"))
-	if created, err := store.Enqueue(ctx, example()); err != nil || !created {
-		t.Fatalf("initial task created=%v err=%v", created, err)
-	}
-	// Reproduce the pre-migration database with an existing task.
-	if _, err := db.Exec("DROP TABLE goose_db_version"); err != nil {
-		t.Fatal(err)
-	}
-	store, err := New(ctx, db)
+func legacyDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db := openDB(t, filepath.Join(t.TempDir(), "tasks.db"))
+	const path = "migrations/001_create_tasks.sql"
+	sql, err := migrations.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := migrate(context.Background(), db, fstest.MapFS{path: {Data: sql}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO tasks VALUES
+		('github.com','0012','0034','0056','title','body','criteria','main','rev','AwaitingApproval')`); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestUpgradeTaskIdentity(t *testing.T) {
+	for _, name := range []string{"v1", "unversioned"} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			db := legacyDB(t)
+			if name == "unversioned" {
+				if _, err := db.Exec("DROP TABLE goose_db_version"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store, err := New(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkVersion(t, db, 2)
+			original := example()
+			original.Key.Issue.Source = "github.com"
+			original.Key.Issue.ProjectID = "0012"
+			original.Key.Repository.Source = "github.com"
+			if created, err := store.Enqueue(ctx, original); err != nil || created {
+				t.Fatalf("duplicate created=%v err=%v", created, err)
+			}
+			var count int
+			err = db.QueryRow(`SELECT count(*) FROM tasks WHERE title='title' AND body='body'
+				AND acceptance_criteria='criteria' AND default_branch='main'
+				AND repository_revision='rev' AND state='AwaitingApproval'`).Scan(&count)
+			if err != nil || count != 1 {
+				t.Fatalf("preserved tasks=%d err=%v", count, err)
+			}
+		})
+	}
+}
+
+func TestAmbiguousIdentityRollsBackUpgrade(t *testing.T) {
+	db := legacyDB(t)
+	if _, err := db.Exec(`INSERT INTO tasks SELECT 'unknown',repository_id,issue_id,label_event_id,
+		title,body,acceptance_criteria,default_branch,repository_revision,state FROM tasks`); err != nil {
+		t.Fatal(err)
+	}
+	var appErr *apperr.Error
+	if store, err := New(context.Background(), db); store != nil || !errors.As(err, &appErr) || appErr.Code != apperrcodes.StorageFailed {
+		t.Fatalf("ambiguous upgrade store=%v err=%v", store, err)
+	}
 	checkVersion(t, db, 1)
-	if created, err := store.Enqueue(ctx, example()); err != nil || created {
-		t.Fatalf("duplicate after adoption created=%v err=%v", created, err)
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM tasks WHERE label_event_id='0056'").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("original rows=%d err=%v", count, err)
 	}
 }
 

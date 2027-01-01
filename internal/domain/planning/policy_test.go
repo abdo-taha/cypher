@@ -16,10 +16,10 @@ func TestEvaluate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := issue.LabelEvent{ID: 1, ActorID: "42", Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
-	removed := issue.LabelEvent{ID: 2, ActorID: "42", Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
+	first := issue.LabelEvent{ID: "1", ActorID: "42", Label: label, Action: "labeled", CreatedAt: time.Unix(100, 0)}
+	removed := issue.LabelEvent{ID: "2", ActorID: "42", Label: label, Action: "unlabeled", CreatedAt: time.Unix(101, 0)}
 	candidate := func(actor string) issue.Issue {
-		latest := issue.LabelEvent{ID: 3, ActorID: actor, Label: label, Action: "labeled", CreatedAt: time.Unix(102, 0)}
+		latest := issue.LabelEvent{ID: "3", ActorID: actor, Label: label, Action: "labeled", CreatedAt: time.Unix(102, 0)}
 		return issue.Issue{Open: true, Labels: []string{label}, History: issue.History{
 			Complete: true, Events: []issue.LabelEvent{first, removed, latest},
 		}}
@@ -82,7 +82,7 @@ func TestNewPolicyOwnsTrustedIDs(t *testing.T) {
 		t.Fatalf("unexpected label %q", policy.PlanningReadyLabel())
 	}
 	for _, actor := range []string{"42", "99"} {
-		event := issue.LabelEvent{ID: 1, Label: "ready", Action: "labeled", ActorID: actor, CreatedAt: time.Unix(100, 0)}
+		event := issue.LabelEvent{ID: "1", Label: "ready", Action: "labeled", ActorID: actor, CreatedAt: time.Unix(100, 0)}
 		input := issue.Issue{Open: true, Labels: []string{"ready"}, History: issue.History{Complete: true, Events: []issue.LabelEvent{event}}}
 		if _, eligible := policy.Evaluate(input); eligible != (actor == "42") {
 			t.Errorf("changing constructor input affected authorization for actor %q", actor)

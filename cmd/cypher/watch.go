@@ -75,7 +75,7 @@ func watch(ctx context.Context, path string, stdout, stderr io.Writer) error {
 
 func reportScan(result watcher.ScanResult, stdout, stderr io.Writer) {
 	for _, candidate := range result.Candidates {
-		fmt.Fprintf(stdout, "Issue #%d eligible for planning\n", candidate.IssueNumber)
+		fmt.Fprintf(stdout, "Issue #%s eligible for planning\n", candidate.IssueID)
 	}
 	if result.Err != nil {
 		fmt.Fprintln(stderr, result.Err)
