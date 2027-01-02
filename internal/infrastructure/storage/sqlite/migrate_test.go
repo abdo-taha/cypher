@@ -56,7 +56,7 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkVersion(t, db, 3)
+			checkVersion(t, db, 4)
 			original := example()
 			original.Key.Issue.Source = "github.com"
 			original.Key.Issue.ProjectID = "0012"
@@ -67,7 +67,8 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			var count int
 			err = db.QueryRow(`SELECT count(*) FROM tasks WHERE title='title' AND body='body'
 				AND acceptance_criteria='criteria' AND target_branch='main'
-				AND repository_revision='rev' AND state='AwaitingApproval'`).Scan(&count)
+				AND repository_revision='rev' AND state='AwaitingApproval'
+				AND NOT EXISTS (SELECT 1 FROM task_leases)`).Scan(&count)
 			if err != nil || count != 1 {
 				t.Fatalf("preserved tasks=%d err=%v", count, err)
 			}
@@ -97,7 +98,7 @@ func TestUpgradeTargetBranch(t *testing.T) {
 		if _, err := New(ctx, db); err != nil {
 			t.Fatal(err)
 		}
-		checkVersion(t, db, 3)
+		checkVersion(t, db, 4)
 	}
 	var branch string
 	if err := db.QueryRow("SELECT target_branch FROM tasks WHERE repository_revision='rev' AND state='AwaitingApproval'").Scan(&branch); err != nil || branch != "stable/v1" {

@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
@@ -107,6 +108,16 @@ esac
 		saved, err := storage.Tasks().Snapshot(ctx, want.Key)
 		if err != nil || saved != want {
 			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+		lease, acquired, err := taskService.Lock(ctx, want.Key, time.Minute)
+		if err != nil || !acquired || lease == nil {
+			t.Fatalf("acquired=%v err=%v", acquired, err)
+		}
+		if _, ok, err := taskService.Lock(ctx, want.Key, time.Minute); err != nil || ok {
+			t.Fatalf("second lock=%v err=%v", ok, err)
+		}
+		if ok, err := lease.Release(ctx); err != nil || !ok {
+			t.Fatalf("release=%v err=%v", ok, err)
 		}
 	})
 	for _, tc := range []struct {

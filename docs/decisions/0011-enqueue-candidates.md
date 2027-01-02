@@ -37,5 +37,5 @@ return an error. A missing snapshot after an insert conflict is a storage failur
 because the service cannot determine whether the content changed.
 
 The command owns storage and injects `storage.Tasks()` into the service.
-The watcher remains read-only. Claiming tasks and calling a planner remain
-separate operations.
+The watcher remains read-only. [Locking a task](0013-task-lease.md) and
+calling a planner remain separate operations.

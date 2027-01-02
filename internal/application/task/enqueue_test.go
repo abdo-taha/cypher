@@ -46,6 +46,10 @@ func (f *fakeTasks) Snapshot(_ context.Context, key task.Key) (task.Snapshot, er
 	return saved, nil
 }
 
+func (f *fakeTasks) Lock(context.Context, task.Key, time.Duration) (task.Lease, bool, error) {
+	return nil, false, errors.New("unexpected lock during enqueue")
+}
+
 func TestEnqueue(t *testing.T) {
 	r, candidate, policy := fixture(t)
 	revision := repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "rev-1"}

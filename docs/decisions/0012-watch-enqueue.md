@@ -30,5 +30,5 @@ with other candidates and future scans until cancellation.
 Existing issue-only configurations need `--enqueue=false` or the two additional
 sections. Plain watch now persists private issue text locally. A slow capture can delay
 consumption of subsequent scans. Stopping the command cancels in-flight
-reads and leaves committed tasks available on restart. Neither mode claims
+reads and leaves committed tasks available on restart. Neither mode locks
 tasks or invokes a planner.

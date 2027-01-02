@@ -57,7 +57,7 @@ func Open(ctx context.Context, path string) (*Database, error) {
 	if err := os.MkdirAll(filepath.Dir(absolute), 0700); err != nil {
 		return nil, storageError(err, "could not create SQLite directory")
 	}
-	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: "_pragma=busy_timeout(5000)"}
+	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"}
 	db, err := sql.Open("sqlite", uri.String())
 	if err != nil {
 		return nil, storageError(err, "could not open SQLite database")
