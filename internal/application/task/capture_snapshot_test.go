@@ -85,6 +85,7 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, candidate, policy := fixture(t)
+			original := r.current.Content
 			ref := repository.Ref{Source: "code", ID: "01"}
 			repo := target(func() (repository.Revision, error) {
 				r.calls += "target "
@@ -106,18 +107,21 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) || verified != tc.verified || got != want {
 				t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
 			}
-			if tc.verified && r.calls != "issue history target issue history " {
+			if r.current.Content != original && r.calls != "issue target issue " {
+				t.Fatalf("fetched history after content changed: %s", r.calls)
+			}
+			if tc.verified && r.calls != "issue target issue history " {
 				t.Fatal(r.calls)
 			}
 		})
 	}
 }
 
-func TestRejectBeforeTargetRead(t *testing.T) {
+func TestCaptureRejectsCanceledOrStaleCandidate(t *testing.T) {
 	r, candidate, policy := fixture(t)
 	repo := target(func() (repository.Revision, error) {
-		t.Fatal("unexpected target read")
-		return repository.Revision{}, nil
+		r.calls += "target "
+		return repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "rev-1"}, nil
 	})
 	s, err := New(r, repo, policy, &fakeTasks{})
 	if err != nil {
@@ -169,7 +173,7 @@ func TestCanceledDuringRevisionRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, verified, err := s.CaptureSnapshot(ctx, candidate)
-	if !errors.Is(err, context.Canceled) || verified || got != (task.Snapshot{}) || r.calls != "issue history " {
+	if !errors.Is(err, context.Canceled) || verified || got != (task.Snapshot{}) || r.calls != "issue " {
 		t.Fatalf("got %+v verified=%v err=%v calls=%s", got, verified, err, r.calls)
 	}
 }

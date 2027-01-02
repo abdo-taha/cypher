@@ -18,8 +18,8 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 	if strings.TrimSpace(candidate.IssueID) == "" || strings.TrimSpace(candidate.Event.ID) == "" {
 		return task.Snapshot{}, false, apperr.New(apperrcodes.InvalidConfiguration, "issue and approval event IDs are required")
 	}
-	first, eligible, err := s.readApproved(ctx, candidate)
-	if err != nil || !eligible {
+	first, err := s.readIssue(ctx, candidate.IssueID)
+	if err != nil {
 		return task.Snapshot{}, false, err
 	}
 
@@ -39,20 +39,15 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 		return task.Snapshot{}, false, err
 	}
 
-	current, eligible, err := s.readApproved(ctx, candidate)
-	if err != nil || !eligible || current.Ref() != first.Ref() || current.Content != first.Content {
+	current, err := s.readIssue(ctx, candidate.IssueID)
+	if err != nil || current.Ref() != first.Ref() || current.Content != first.Content {
+		return task.Snapshot{}, false, err
+	}
+	event, eligible, err := s.checkApproval(ctx, current)
+	if err != nil || !eligible || event != candidate.Event {
 		return task.Snapshot{}, false, err
 	}
 	return snapshot, true, nil
-}
-
-func (s *Service) readApproved(ctx context.Context, candidate watcher.Candidate) (issue.Issue, bool, error) {
-	current, err := s.readIssue(ctx, candidate.IssueID)
-	if err != nil {
-		return issue.Issue{}, false, err
-	}
-	event, eligible, err := s.readApproval(ctx, current)
-	return current, eligible && event == candidate.Event, err
 }
 
 func (s *Service) readIssue(ctx context.Context, id string) (issue.Issue, error) {
@@ -72,7 +67,7 @@ func (s *Service) readIssue(ctx context.Context, id string) (issue.Issue, error)
 	return current, nil
 }
 
-func (s *Service) readApproval(ctx context.Context, current issue.Issue) (approval.Event, bool, error) {
+func (s *Service) checkApproval(ctx context.Context, current issue.Issue) (approval.Event, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return approval.Event{}, false, err
 	}

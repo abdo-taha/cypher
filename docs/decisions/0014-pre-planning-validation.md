@@ -1,41 +1,33 @@
-# ADR-0014 — Validate a queued task under its lease
+# ADR-0014 — Validate a queued task under the planner's lease
 
 **Status** — Proposed
 
 ## Context
 
-An issue can change after [enqueue](0011-enqueue-candidates.md). Another worker
-can also advance the task or acquire an expired lease while a tracker request
-is in flight. A successful check followed by unlocking would leave a gap
-before planning.
+The watcher has already identified an approval when capture starts. Reading
+the entire history twice during capture adds a request for every page. Even
+those reads cannot tell us whether approval still holds hours later.
 
 ## Decision
 
-Call [ValidateForPlanning](../../internal/application/task/validate_for_planning.go)
-with one existing task key and a lease duration. The [lease](0013-task-lease.md)
-reads the original snapshot only when the persisted state is `Queued` and the
-owner token and deadline are valid. Check the full tracker identity, apply the
-current planning policy to fresh issue and history reads, then compare the
-eligible event ID with the stored ID. The snapshot retains the ID alone.
-Never resolve the target branch again.
+During [capture](0010-snapshot-capture.md), compare issue identity and text
+across the repository lookup. If they match, read history once and require
+the watcher's exact event under the current policy. This replaces the initial
+history read in ADR-0010. A stale candidate can now incur a repository lookup.
 
-Limit each tracker request to the lease deadline. Renew between requests and
-before handing the lease to the caller. Return the following outcomes.
+The future planning operation owns the [lease](0013-task-lease.md) from
+acquisition through release on every exit. Its [private validation step](../../internal/application/task/validate_for_planning.go)
+reads the queued snapshot under that lease. SQLite checks state, token and
+expiry together. Bound tracker reads by the lease deadline and renew between
+reads and before returning the original snapshot.
 
-| Result | Meaning |
-| --- | --- |
-| `READY` | Approval and content match. The caller receives the original snapshot and owns the live lease. |
-| `REAPPROVAL_REQUIRED` | The same approval is eligible but title, body or explicit acceptance criteria differ. |
-| `SKIPPED` | The task is missing, busy or no longer queued, ownership was lost, or identity or approval did not match. |
-
-Read failures, cancellation, deadlines and storage errors return an error.
-On every outcome other than `READY`, attempt to release any acquired lease
-even if the request was canceled.
+- Return `READY` only for the same tracker identity, eligible event ID and text.
+- Return `REAPPROVAL_REQUIRED` for edited text under that approval.
+- Skip other states, lost ownership and ineligible or replaced approvals.
+  Propagate provider errors, storage failures and cancellation.
 
 ## Consequences
 
-The caller must renew and release the lease. Loss, expiry or release invalidates
-the check. Validation changes no workflow state and starts no planner. Separate
-tracker reads cannot guarantee that the issue stays unchanged. Future protected
-writes must verify ownership in their transaction. Follow the
-[recovery rules](../v0.0.1.md#cli-and-recovery) before attempting paid work.
+Validation never reads a new branch tip or changes task state. The result
+expires with ownership. Future writes must verify ownership in their transaction
+and paid calls must follow the [recovery rules](../v0.0.1.md#cli-and-recovery).
