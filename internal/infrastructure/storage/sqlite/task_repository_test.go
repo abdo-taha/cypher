@@ -213,3 +213,33 @@ func TestSnapshotFailures(t *testing.T) {
 		t.Fatalf("invalid row returned %+v err=%v", got, err)
 	}
 }
+
+func TestQueuedSnapshot(t *testing.T) {
+	ctx := context.Background()
+	db, tasks := openTasks(t, filepath.Join(t.TempDir(), "tasks.db"))
+	original := example()
+	if _, err := tasks.Enqueue(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	check := func(lease task.Lease, want task.Snapshot, queued bool) {
+		t.Helper()
+		got, ok, err := tasks.QueuedSnapshot(ctx, lease)
+		if err != nil || ok != queued || got != want {
+			t.Fatalf("snapshot=%+v queued=%v err=%v", got, ok, err)
+		}
+	}
+	check(nil, task.Snapshot{}, false)
+	lease := lockTask(t, tasks, original.Key)
+	check(lease, original, true)
+	if _, err := db.Exec("UPDATE task_leases SET expires_at_ms=0"); err != nil {
+		t.Fatal(err)
+	}
+	check(lease, task.Snapshot{}, false)
+	replacement := lockTask(t, tasks, original.Key)
+	check(lease, task.Snapshot{}, false)
+	check(replacement, original, true)
+	if _, err := db.Exec("UPDATE tasks SET state='AwaitingApproval'"); err != nil {
+		t.Fatal(err)
+	}
+	check(replacement, task.Snapshot{}, false)
+}

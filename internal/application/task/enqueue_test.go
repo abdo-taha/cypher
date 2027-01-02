@@ -14,6 +14,8 @@ import (
 )
 
 type fakeTasks struct {
+	owner              task.Lease
+	queued             task.Snapshot
 	saved              map[task.Key]task.Snapshot
 	insertErr, readErr error
 	writes, reads      int
@@ -44,6 +46,13 @@ func (f *fakeTasks) Snapshot(_ context.Context, key task.Key) (task.Snapshot, er
 		return task.Snapshot{}, errors.New("missing snapshot")
 	}
 	return saved, nil
+}
+
+func (f *fakeTasks) QueuedSnapshot(_ context.Context, lease task.Lease) (task.Snapshot, bool, error) {
+	if lease == nil || lease != f.owner || f.readErr != nil {
+		return task.Snapshot{}, false, f.readErr
+	}
+	return f.queued, true, nil
 }
 
 func (f *fakeTasks) Lock(context.Context, task.Key, time.Duration) (task.Lease, bool, error) {

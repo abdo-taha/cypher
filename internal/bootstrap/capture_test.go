@@ -114,7 +114,7 @@ esac
 			t.Fatalf("acquired=%v err=%v", acquired, err)
 		}
 		t.Setenv("BRANCH", strings.Replace(branch, sha, strings.Repeat("b", 40), 1))
-		if snapshot, queued, err := lease.QueuedSnapshot(ctx); err != nil || !queued || snapshot != want {
+		if snapshot, queued, err := storage.Tasks().QueuedSnapshot(ctx, lease); err != nil || !queued || snapshot != want {
 			t.Fatalf("snapshot=%+v queued=%v err=%v", snapshot, queued, err)
 		}
 		if _, ok, err := taskService.Lock(ctx, want.Key, time.Minute); err != nil || ok {

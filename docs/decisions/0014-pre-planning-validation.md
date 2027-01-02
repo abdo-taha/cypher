@@ -17,9 +17,10 @@ history read in ADR-0010. A stale candidate can now incur a repository lookup.
 
 The future planning operation owns the [lease](0013-task-lease.md) from
 acquisition through release on every exit. Its [private validation step](../../internal/application/task/validate_for_planning.go)
-reads the queued snapshot under that lease. SQLite checks state, token and
-expiry together. Bound tracker reads by the lease deadline and renew between
-reads and before returning the original snapshot.
+calls `tasks.QueuedSnapshot(ctx, lease)`. The task repository checks state,
+owner token and expiry in one read. The lease manages expiry, renewal and
+release. Bound tracker reads by the lease deadline and renew between reads
+and before returning the original snapshot.
 
 - Return `READY` only for the same tracker identity, eligible event ID and text.
 - Return `REAPPROVAL_REQUIRED` for edited text under that approval.

@@ -19,7 +19,7 @@ const (
 // validateForPlanning runs under the caller's lease. The caller keeps the
 // lease through planning and releases it on every exit.
 func (s *Service) validateForPlanning(ctx context.Context, lease task.Lease) (task.Snapshot, planningStatus, error) {
-	snapshot, queued, err := lease.QueuedSnapshot(ctx)
+	snapshot, queued, err := s.tasks.QueuedSnapshot(ctx, lease)
 	if err != nil {
 		return task.Snapshot{}, "", apperr.Wrap(err, "read queued snapshot")
 	}

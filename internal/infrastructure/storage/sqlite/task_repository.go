@@ -61,6 +61,27 @@ func (r *TaskRepository) Snapshot(ctx context.Context, key task.Key) (task.Snaps
 	return snapshot, err
 }
 
+// QueuedSnapshot verifies ownership and workflow state in the same read.
+func (r *TaskRepository) QueuedSnapshot(ctx context.Context, lease task.Lease) (task.Snapshot, bool, error) {
+	l, ok := lease.(*taskLease)
+	if !ok || l == nil || l.db != r.db {
+		return task.Snapshot{}, false, nil
+	}
+
+	const query = `SELECT title, body, acceptance_criteria, target_branch, repository_revision
+		FROM tasks JOIN task_leases USING (
+			issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id
+		)
+		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
+		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?
+		  AND state = 'Queued' AND owner_token = ? AND expires_at_ms > ` + nowMillis
+	key := l.key
+	row := r.db.QueryRowContext(ctx, query,
+		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
+		key.Repository.Source, key.Repository.ID, key.ApprovalEventID, l.token)
+	return readSnapshot(row, key)
+}
+
 func readSnapshot(row *sql.Row, key task.Key) (task.Snapshot, bool, error) {
 	snapshot := task.Snapshot{Key: key}
 	err := row.Scan(
