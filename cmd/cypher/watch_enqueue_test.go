@@ -15,7 +15,7 @@ import (
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 )
 
-func TestEnqueueStartup(t *testing.T) {
+func TestDefaultWatchRequiresQueueSettings(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	path := filepath.Join(dir, "cypher.yaml")
@@ -35,7 +35,7 @@ func TestEnqueueStartup(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out, diagnostics bytes.Buffer
-			err := run([]string{"watch", "--config", path, "--enqueue"}, &out, &diagnostics)
+			err := run([]string{"watch", "--config", path}, &out, &diagnostics)
 			var failure *apperr.Error
 			if !errors.As(err, &failure) || failure.Code != tc.code || out.Len() != 0 || diagnostics.Len() != 0 {
 				t.Fatalf("stdout=%q stderr=%q err=%v", out.String(), diagnostics.String(), err)

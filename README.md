@@ -2,7 +2,7 @@
 
 Cypher is a Go command-line tool in development for turning approved GitHub issues into implementation plans. The goal is to let maintainers review a plan before an AI agent changes any code.
 
-**Development status** — `cypher watch` reports eligible issues. Add [`--enqueue`](#queue-verified-tasks) to save verified snapshots in SQLite. Planning is still under development.
+**Development status** — `cypher watch` [queues verified snapshots](#queue-verified-tasks) in SQLite by default. Use `cypher watch --enqueue=false` for read-only monitoring. Planning is still under development.
 
 ## Build and run
 
@@ -22,9 +22,9 @@ On Windows, build with `go build -o cypher.exe ./cmd/cypher` and run `.\cypher.e
 
 Copy [cypher.example.yaml](cypher.example.yaml) to `cypher.yaml`. Set `issue_source.repository` to the GitHub repository that holds the issues and `planning.ready_label` to the approval label. Replace the blank entry in `planning.trusted_labeler_ids` with a trusted GitHub account’s numeric ID. To find your own ID, run `gh api user --jq .id` while signed in to GitHub CLI. Keep tokens out of this file.
 
-The optional `repository` section identifies the target codebase, which may differ from the issue tracker. Set `repository.branch` to a branch name such as `release/1.2` for all issues in this configuration. Omit it to capture the repository’s default branch. If the configured branch is missing or redirects to another branch, capture fails.
+The `repository` section identifies the target codebase, which may differ from the issue tracker. Set `repository.branch` to a branch name such as `release/1.2` for all issues in this configuration. Omit it to capture the repository’s default branch. If the configured branch is missing or redirects to another branch, capture fails.
 
-The `storage` section selects a SQLite file. Plain `watch` checks any supplied settings locally and contacts only the issue source. The `--enqueue` option requires both `repository` and `storage`.
+The `storage` section selects a SQLite file. Plain `watch` requires both `repository` and `storage`. If you previously used an issue-only configuration, add these sections or use `--enqueue=false`.
 
 ### Upgrading a flat configuration
 
@@ -40,7 +40,7 @@ The old flat format is no longer accepted. Start from the example and set `issue
 
 ## Watch a repository
 
-Install GitHub CLI and sign in with `gh auth login` using an account with read access to the repository. By default, Cypher reads `cypher.yaml` from the current working directory.
+Install GitHub CLI and sign in with `gh auth login` using an account with read access to the issue tracker and target repository. By default, Cypher reads `cypher.yaml` from the current working directory.
 
 ```sh
 ./cypher watch
@@ -54,15 +54,15 @@ Run `cypher watch --help` to see watch options. Use `--config` to select another
 
 Cypher validates access, scans immediately and repeats every `poll_seconds` (60 seconds by default). Press Ctrl+C to stop.
 
-Eligible issue numbers appear on standard output and may repeat on each scan. Startup failures stop the command. During polling, errors go to standard error and Cypher continues reporting eligible issues and polling. By default the command leaves storage unopened.
+Startup failures stop the command. During polling, errors go to standard error and Cypher continues processing other issues.
 
-### Queue verified tasks
-
-Configure the target repository and SQLite file in [cypher.yaml](cypher.example.yaml). Use a GitHub account that can read both the issue tracker and the target repository.
+To preview eligible issues without accessing the target repository or opening SQLite, run the following command.
 
 ```sh
-./cypher watch --enqueue
+./cypher watch --enqueue=false
 ```
+
+### Queue verified tasks
 
 Cypher opens the database once, applying migrations as needed. It saves issue text and the exact target revision locally, so choose a private storage path. Both watch modes use read-only GitHub requests and neither calls Codex.
 

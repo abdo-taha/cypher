@@ -20,9 +20,12 @@ import (
 
 const watchUsage = `Usage: cypher watch [options]
 
-  --config PATH  YAML configuration file (default: cypher.yaml)
-  --enqueue      Save verified tasks locally (requires repository and storage)
-  --help         Show this help`
+By default, watch saves verified issue snapshots locally in SQLite.
+Configure repository and storage, or disable queueing for read-only monitoring.
+
+  --config PATH    YAML configuration file (default: cypher.yaml)
+  --enqueue=false  Report eligible issues without opening storage
+  --help           Show this help`
 
 type watchOptions struct {
 	path    string
@@ -34,7 +37,7 @@ func runWatch(args []string, stdout, stderr io.Writer) error {
 	flags.SetOutput(io.Discard)
 	var options watchOptions
 	flags.StringVar(&options.path, "config", "cypher.yaml", "path to the YAML configuration file")
-	flags.BoolVar(&options.enqueue, "enqueue", false, "save verified tasks locally")
+	flags.BoolVar(&options.enqueue, "enqueue", true, "save verified tasks locally")
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, watchUsage)
 		return nil
@@ -73,7 +76,7 @@ func watch(ctx context.Context, options watchOptions, stdout, stderr io.Writer) 
 	var tasks *task.Service
 	if options.enqueue {
 		if cfg.Repository.Type == "" || cfg.Storage.Type == "" {
-			return apperr.New(apperrcodes.InvalidConfiguration, "--enqueue requires repository and storage settings")
+			return apperr.New(apperrcodes.InvalidConfiguration, "watch requires repository and storage settings to queue tasks, use --enqueue=false for read-only monitoring")
 		}
 		storage, openErr := providers.Storage.Open(ctx)
 		if openErr != nil {

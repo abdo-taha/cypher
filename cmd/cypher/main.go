@@ -11,7 +11,7 @@ const version = "0.0.1-dev"
 
 const usage = `Usage: cypher <command> [options]
 
-  watch       Monitor eligible issues and optionally queue verified tasks
+  watch       Monitor eligible issues and queue verified tasks
   --version   Print the Cypher version
   --help      Show this help
 

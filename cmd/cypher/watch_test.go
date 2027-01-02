@@ -25,7 +25,7 @@ func TestRunWatchHelp(t *testing.T) {
 	if err != nil || diagnostics.Len() != 0 {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out.String(), diagnostics.String(), err)
 	}
-	for _, want := range []string{"--enqueue", "--config PATH", "cypher.yaml"} {
+	for _, want := range []string{"--enqueue=false", "--config PATH", "cypher.yaml"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in help %q", want, out.String())
 		}
@@ -61,7 +61,7 @@ func TestWatchConfigPath(t *testing.T) {
 	if err := os.WriteFile(path, []byte(settings), 0600); err != nil {
 		t.Fatal(err)
 	}
-	err := run([]string{"watch", "--config", path}, io.Discard, io.Discard)
+	err := run([]string{"watch", "--config", path, "--enqueue=false"}, io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "missing from PATH") {
 		t.Fatalf("expected startup to reach GitHub CLI validation, got %v", err)
 	}
