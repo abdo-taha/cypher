@@ -21,7 +21,7 @@ unsupported providers before starting external work.
 Bootstrap supplies implementations for configured providers and returns
 configuration errors on use for omitted providers. The storage contract exposes domain repositories and owns their lifetime as described in [ADR-0008](0008-task-repository.md).
 
-Watch uses the issue source alone. The `RepositorySource` interface exposes
+[Watch](0012-watch-enqueue.md) uses the issue source, target and storage by default. With `--enqueue=false`, it uses the issue source alone. The `RepositorySource` interface exposes
 `providers.Repository.Resolve(ctx)` to resolve the target by its
 stable repository ID even when that repository has issues disabled. Both
 GitHub adapters use the same [read-only CLI integration](../../internal/infrastructure/integration/github/api.go).
@@ -34,7 +34,7 @@ that inject a database through `sqlite.New` retain ownership of that handle.
 
 ## Consequences
 
-Watch can omit the target and storage. Commands that need either must request
+Read-only watch can omit the target and storage. Commands that need either must request
 it from bootstrap and handle missing settings. Existing flat YAML files need
 a [one-time update](../../README.md#upgrading-a-flat-configuration). The
 [engineering conventions](../conventions.md#keep-provider-selection-at-startup)

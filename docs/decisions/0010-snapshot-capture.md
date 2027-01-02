@@ -32,7 +32,7 @@ the body and are covered by the content recheck.
 
 A stale candidate yields no snapshot. A read failure yields an error and no
 snapshot. A new approval requires its own candidate. The [enqueue operation](0011-enqueue-candidates.md)
-submits verified snapshots to the task repository. Watch remains read-only.
+submits verified snapshots to the task repository. [Watch](0012-watch-enqueue.md) queues tasks by default.
 
 Keep the target branch and revision on the snapshot, outside the
 [task key](0004-queue-snapshots.md). Retargeting an existing approval cannot
