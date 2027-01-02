@@ -20,7 +20,7 @@ regardless of the current task state.
 | Result | Meaning |
 | --- | --- |
 | `QUEUED` | This call created the task. |
-| `SKIPPED` | Capture could not verify the candidate, for example because the issue changed between reads. Storage was never called. |
+| `SKIPPED` | Capture could not verify the candidate, for example because the approval was revoked. Storage was never called. |
 | `DUPLICATE` | The approval already has a task with matching issue content. |
 | `REAPPROVAL_REQUIRED` | The approval already has a task with different issue content. |
 

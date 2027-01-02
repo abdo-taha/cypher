@@ -16,6 +16,10 @@ type Repository interface {
 	// A missing or unreadable snapshot is an error.
 	Snapshot(ctx context.Context, key Key) (Snapshot, error)
 
+	// QueuedSnapshot reads the original input for a lease acquired from this
+	// repository. A nonqueued task or lost ownership returns false.
+	QueuedSnapshot(ctx context.Context, lease Lease) (Snapshot, bool, error)
+
 	// Lock attempts to lease an existing task in any state. A missing task
 	// or a live lease returns nil, false, nil. The duration must be positive.
 	Lock(ctx context.Context, key Key, ttl time.Duration) (lease Lease, acquired bool, err error)
