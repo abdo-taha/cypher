@@ -1,4 +1,4 @@
-# ADR-0010 — Verify approval and content around revision capture
+# ADR-0010 — Capture issue content after resolving the revision
 
 **Status** — Proposed
 
@@ -16,18 +16,17 @@ The service coordinates independent
 [readers](../../internal/application/ports/) selected by bootstrap. Use the
 same tracker and planning policy that produced the candidate.
 
-1. Read the issue identity and content. [ADR-0014](0014-pre-planning-validation.md)
-   moves approval verification to the end of capture.
-2. Read the target repository's stable identity and the tip of `repository.branch`.
+1. Read the target repository's stable identity and the tip of `repository.branch`.
    When omitted, use the repository default. Require the returned branch name
    to match the selected name exactly. A failed lookup blocks capture.
-3. Read the issue again. Require the same full issue reference, title, body
-   and explicit acceptance criteria. Read complete history once and apply the
-   [planning policy](0009-approval-events.md) to match the candidate event.
+2. Read the issue once for its full reference, current state, title, body and
+   explicit acceptance criteria. This includes edits made during revision lookup.
+3. Read complete history once and apply the [planning policy](0009-approval-events.md).
+   Require the exact event observed by the watcher.
 
 The GitHub adapter preserves the full issue body and leaves
 `AcceptanceCriteria` blank. Criteria written in Markdown remain part of
-the body and are covered by the content recheck.
+the body and are covered by [pre-planning validation](0014-pre-planning-validation.md).
 
 ## Consequences
 

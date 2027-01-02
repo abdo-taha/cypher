@@ -59,7 +59,7 @@ func fixture(t *testing.T) (*tracker, watcher.Candidate, planning.Policy) {
 	return r, watcher.Candidate{IssueID: "T-007", Event: event}, policy
 }
 
-func TestCaptureSnapshotRechecks(t *testing.T) {
+func TestCaptureSnapshot(t *testing.T) {
 	failed := errors.New("read failed")
 	for _, tc := range []struct {
 		name     string
@@ -68,11 +68,6 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 		wantErr  error
 	}{
 		{"stable", func(*tracker) {}, true, nil},
-		{"different tracker", func(r *tracker) { r.current.Source = "other" }, false, nil},
-		{"different project", func(r *tracker) { r.current.ProjectID = "1" }, false, nil},
-		{"title edited", func(r *tracker) { r.current.Content.Title += " " }, false, nil},
-		{"body edited", func(r *tracker) { r.current.Content.Body = "raw" }, false, nil},
-		{"criteria edited", func(r *tracker) { r.current.Content.AcceptanceCriteria = "" }, false, nil},
 		{"closed", func(r *tracker) { r.current.Open = false }, false, nil},
 		{"pull request", func(r *tracker) { r.current.PullRequest = true }, false, nil},
 		{"label missing", func(r *tracker) { r.current.Labels = nil }, false, nil},
@@ -85,7 +80,6 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, candidate, policy := fixture(t)
-			original := r.current.Content
 			ref := repository.Ref{Source: "code", ID: "01"}
 			repo := target(func() (repository.Revision, error) {
 				r.calls += "target "
@@ -107,10 +101,7 @@ func TestCaptureSnapshotRechecks(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) || verified != tc.verified || got != want {
 				t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
 			}
-			if r.current.Content != original && r.calls != "issue target issue " {
-				t.Fatalf("fetched history after content changed: %s", r.calls)
-			}
-			if tc.verified && r.calls != "issue target issue history " {
+			if tc.verified && r.calls != "target issue history " {
 				t.Fatal(r.calls)
 			}
 		})
@@ -155,8 +146,8 @@ func TestReaderFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, ok, err := s.CaptureSnapshot(context.Background(), candidate); ok || got != (task.Snapshot{}) || !errors.Is(err, failed) {
-		t.Fatalf("got %+v %v %v", got, ok, err)
+	if got, ok, err := s.CaptureSnapshot(context.Background(), candidate); ok || got != (task.Snapshot{}) || !errors.Is(err, failed) || r.calls != "" {
+		t.Fatalf("got %+v %v %v calls=%q", got, ok, err, r.calls)
 	}
 }
 
@@ -173,7 +164,7 @@ func TestCanceledDuringRevisionRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, verified, err := s.CaptureSnapshot(ctx, candidate)
-	if !errors.Is(err, context.Canceled) || verified || got != (task.Snapshot{}) || r.calls != "issue " {
+	if !errors.Is(err, context.Canceled) || verified || got != (task.Snapshot{}) || r.calls != "" {
 		t.Fatalf("got %+v verified=%v err=%v calls=%s", got, verified, err, r.calls)
 	}
 }

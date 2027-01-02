@@ -4,16 +4,15 @@
 
 ## Context
 
-The watcher has already identified an approval when capture starts. Reading
-the entire history twice during capture adds a request for every page. Even
-those reads cannot tell us whether approval still holds hours later.
+The watcher identifies an approval during polling. A task can sit in the
+queue for hours after capture, so planning needs fresh evidence.
 
 ## Decision
 
-During [capture](0010-snapshot-capture.md), compare issue identity and text
-across the repository lookup. If they match, read history once and require
-the watcher's exact event under the current policy. This replaces the initial
-history read in ADR-0010. A stale candidate can now incur a repository lookup.
+[Capture](0010-snapshot-capture.md) resolves the revision first, then reads
+the issue and approval history once each. The issue text at that point is
+the baseline for comparing later edits. A stale candidate can still incur
+a repository lookup.
 
 The future planning operation owns the [lease](0013-task-lease.md) from
 acquisition through release on every exit. Its [private validation step](../../internal/application/task/validate_for_planning.go)

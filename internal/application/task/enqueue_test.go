@@ -106,6 +106,27 @@ func TestEnqueue(t *testing.T) {
 	}
 }
 
+func TestEnqueueUsesEditsMadeDuringRevisionLookup(t *testing.T) {
+	r, candidate, policy := fixture(t)
+	revision := repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "rev-1"}
+	repo := target(func() (repository.Revision, error) {
+		r.current.Content.Title = "Revised title"
+		r.current.Content.Body = "Revised body"
+		r.current.Content.AcceptanceCriteria = "- revised"
+		return revision, nil
+	})
+	tasks := &fakeTasks{}
+	s, err := New(r, repo, policy, tasks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Enqueue(context.Background(), candidate)
+	key := task.Key{Issue: r.current.Ref(), Repository: revision.Ref, ApprovalEventID: candidate.Event.ID}
+	if err != nil || got != Queued || tasks.saved[key].IssueContent() != r.current.Content {
+		t.Fatalf("got %q err=%v saved=%+v", got, err, tasks.saved[key])
+	}
+}
+
 func TestEnqueueSkipsUnverifiedCandidates(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -114,7 +135,6 @@ func TestEnqueueSkipsUnverifiedCandidates(t *testing.T) {
 		{"revoked", func(r *tracker) { r.history.Events[0].Action = approval.Removed }},
 		{"untrusted", func(r *tracker) { r.history.Events[0].ActorID = "other" }},
 		{"incomplete", func(r *tracker) { r.history.Complete = false }},
-		{"edited during capture", func(r *tracker) { r.current.Content.Title += "!" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, candidate, policy := fixture(t)
