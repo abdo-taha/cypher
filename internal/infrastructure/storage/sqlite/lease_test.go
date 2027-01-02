@@ -107,18 +107,18 @@ func TestTaskLeaseExpiryAndRenewal(t *testing.T) {
 	other, reopened := openTasks(t, path)
 	requireUnavailable(t, reopened, original.Key)
 	// Move the stored deadline close to expiry without waiting for a real timeout.
-	if _, err := other.Exec("UPDATE tasks SET lease_until_ms=?", deadline.Add(-30*time.Second).UnixMilli()); err != nil {
+	if _, err := other.Exec("UPDATE task_leases SET expires_at_ms=?", deadline.Add(-30*time.Second).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := lease.Renew(ctx); err != nil || !ok {
 		t.Fatalf("renewed=%v err=%v", ok, err)
 	}
 	var stored int64
-	if err := other.QueryRow("SELECT lease_until_ms FROM tasks").Scan(&stored); err != nil || stored != lease.ExpiresAt().UnixMilli() || lease.ExpiresAt().Before(deadline) {
+	if err := other.QueryRow("SELECT expires_at_ms FROM task_leases").Scan(&stored); err != nil || stored != lease.ExpiresAt().UnixMilli() || lease.ExpiresAt().Before(deadline) {
 		t.Fatalf("stored=%d deadline=%v err=%v", stored, lease.ExpiresAt(), err)
 	}
 
-	if _, err := other.Exec("UPDATE tasks SET lease_until_ms=0"); err != nil {
+	if _, err := other.Exec("UPDATE task_leases SET expires_at_ms=0"); err != nil {
 		t.Fatal(err)
 	}
 	requireLost(t, lease)
@@ -129,7 +129,7 @@ func TestTaskLeaseExpiryAndRenewal(t *testing.T) {
 		t.Fatalf("release=%v err=%v", ok, err)
 	}
 	var state string
-	if err := db.QueryRow("SELECT state FROM tasks WHERE lease_token IS NULL AND lease_until_ms IS NULL").Scan(&state); err != nil || state != "AwaitingApproval" {
+	if err := db.QueryRow("SELECT state FROM tasks WHERE NOT EXISTS (SELECT 1 FROM task_leases)").Scan(&state); err != nil || state != "AwaitingApproval" {
 		t.Fatalf("state=%q err=%v", state, err)
 	}
 	if got, err := tasks.Snapshot(ctx, original.Key); err != nil || got != original {
@@ -191,7 +191,11 @@ func TestTaskLockFailures(t *testing.T) {
 		t.Fatalf("canceled lock acquired=%v err=%v", ok, err)
 	}
 	lease := lockTask(t, tasks, original.Key)
-	if _, err := db.Exec("CREATE TRIGGER reject_update BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'private'); END"); err != nil {
+	if _, err := db.Exec(`
+		CREATE TRIGGER reject_update BEFORE UPDATE ON task_leases
+		BEGIN SELECT RAISE(ABORT, 'private'); END;
+		CREATE TRIGGER reject_delete BEFORE DELETE ON task_leases
+		BEGIN SELECT RAISE(ABORT, 'private'); END;`); err != nil {
 		t.Fatal(err)
 	}
 	for _, operation := range []func(context.Context) (bool, error){lease.Renew, lease.Release} {
@@ -225,4 +229,29 @@ func TestAbandonedLeaseExpiresAfterRestart(t *testing.T) {
 	_, reopened := openTasks(t, path)
 	time.Sleep(time.Until(lease.ExpiresAt().Add(5 * time.Millisecond)))
 	lockTask(t, reopened, original.Key)
+}
+
+func TestLeaseFollowsTaskLifetime(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(ctx, filepath.Join(t.TempDir(), "tasks.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	tasks := store.Tasks()
+	original := example()
+	if _, err := tasks.Enqueue(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	lease := lockTask(t, tasks, original.Key)
+	if _, err := store.db.Exec("DELETE FROM tasks"); err != nil {
+		t.Fatal(err)
+	}
+	requireLost(t, lease)
+	requireUnavailable(t, tasks, original.Key)
+	if _, err := tasks.Enqueue(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	lockTask(t, tasks, original.Key)
+	requireLost(t, lease)
 }

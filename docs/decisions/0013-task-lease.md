@@ -20,7 +20,9 @@ lease, acquired, err := taskService.Lock(ctx, key, time.Minute)
 
 Only start work when acquisition succeeds. A missing task or a busy lease
 returns `nil, false, nil`. SQLite stores a fresh owner token and deadline
-on the task row in one conditional update. It uses its clock at write time
+in a separate `task_leases` table keyed by the full task identity. One
+statement inserts a lease for an existing task or replaces an expired
+lease. Release deletes the lease row. SQLite uses its clock at write time
 and rounds positive durations up to whole milliseconds.
 
 Call `lease.Renew(ctx)` before expiry to reset the original duration from

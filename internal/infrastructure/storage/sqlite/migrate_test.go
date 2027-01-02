@@ -68,7 +68,7 @@ func TestUpgradeTaskIdentity(t *testing.T) {
 			err = db.QueryRow(`SELECT count(*) FROM tasks WHERE title='title' AND body='body'
 				AND acceptance_criteria='criteria' AND target_branch='main'
 				AND repository_revision='rev' AND state='AwaitingApproval'
-				AND lease_token IS NULL AND lease_until_ms IS NULL`).Scan(&count)
+				AND NOT EXISTS (SELECT 1 FROM task_leases)`).Scan(&count)
 			if err != nil || count != 1 {
 				t.Fatalf("preserved tasks=%d err=%v", count, err)
 			}

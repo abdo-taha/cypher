@@ -33,11 +33,19 @@ func (r *TaskRepository) Lock(ctx context.Context, key task.Key, ttl time.Durati
 	}
 	// Round up to the database clock's millisecond precision.
 	millis := 1 + (ttl - time.Nanosecond).Milliseconds()
-	const query = `UPDATE tasks SET lease_token = hex(randomblob(16)), lease_until_ms = ` + nowMillis + ` + ?
+	const query = `INSERT INTO task_leases (
+			issue_source, issue_project_id, issue_id,
+			repository_source, repository_id, approval_event_id, owner_token, expires_at_ms
+		)
+		SELECT issue_source, issue_project_id, issue_id,
+		       repository_source, repository_id, approval_event_id, hex(randomblob(16)), ` + nowMillis + ` + ?
+		FROM tasks
 		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
 		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?
-		  AND (lease_until_ms IS NULL OR lease_until_ms <= ` + nowMillis + `)
-		RETURNING lease_token, lease_until_ms`
+		ON CONFLICT DO UPDATE SET
+			owner_token = excluded.owner_token, expires_at_ms = excluded.expires_at_ms
+		WHERE task_leases.expires_at_ms <= ` + nowMillis + `
+		RETURNING owner_token, expires_at_ms`
 	lease := &taskLease{db: r.db, key: key, ttlMillis: millis}
 	var until int64
 	err := r.db.QueryRowContext(ctx, query, millis,
@@ -56,11 +64,11 @@ func (r *TaskRepository) Lock(ctx context.Context, key task.Key, ttl time.Durati
 func (l *taskLease) ExpiresAt() time.Time { return time.UnixMilli(l.until.Load()).UTC() }
 
 func (l *taskLease) Renew(ctx context.Context) (bool, error) {
-	const query = `UPDATE tasks SET lease_until_ms = ` + nowMillis + ` + ?
+	const query = `UPDATE task_leases SET expires_at_ms = ` + nowMillis + ` + ?
 		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
 		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?
-		  AND lease_token = ? AND lease_until_ms > ` + nowMillis + `
-		RETURNING lease_until_ms`
+		  AND owner_token = ? AND expires_at_ms > ` + nowMillis + `
+		RETURNING expires_at_ms`
 	key := l.key
 	var until int64
 	err := l.db.QueryRowContext(ctx, query, l.ttlMillis,
@@ -77,10 +85,10 @@ func (l *taskLease) Renew(ctx context.Context) (bool, error) {
 }
 
 func (l *taskLease) Release(ctx context.Context) (bool, error) {
-	const query = `UPDATE tasks SET lease_token = NULL, lease_until_ms = NULL
+	const query = `DELETE FROM task_leases
 		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
 		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?
-		  AND lease_token = ? AND lease_until_ms > ` + nowMillis
+		  AND owner_token = ? AND expires_at_ms > ` + nowMillis
 	key := l.key
 	result, err := l.db.ExecContext(ctx, query,
 		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
