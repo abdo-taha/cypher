@@ -14,9 +14,9 @@ import (
 )
 
 type fakeTasks struct {
-	saved              map[task.Key]task.Snapshot
-	insertErr, readErr error
-	writes, reads      int
+	saved                        map[task.Key]task.Snapshot
+	insertErr, readErr, claimErr error
+	writes, reads, claims        int
 }
 
 func (f *fakeTasks) Enqueue(_ context.Context, snapshot task.Snapshot) (bool, error) {
@@ -46,6 +46,11 @@ func (f *fakeTasks) Snapshot(_ context.Context, key task.Key) (task.Snapshot, er
 	return saved, nil
 }
 
+func (f *fakeTasks) Claim(context.Context, task.Key) (task.Snapshot, bool, error) {
+	f.claims++
+	return task.Snapshot{}, false, f.claimErr
+}
+
 func TestEnqueue(t *testing.T) {
 	r, candidate, policy := fixture(t)
 	revision := repository.Revision{Ref: repository.Ref{Source: "code", ID: "01"}, TargetBranch: "main", ID: "rev-1"}
@@ -58,7 +63,7 @@ func TestEnqueue(t *testing.T) {
 	check := func(want EnqueueResult) {
 		t.Helper()
 		got, err := s.Enqueue(context.Background(), candidate)
-		if err != nil || got != want {
+		if err != nil || got != want || tasks.claims != 0 {
 			t.Fatalf("got %q err=%v want %q", got, err, want)
 		}
 	}

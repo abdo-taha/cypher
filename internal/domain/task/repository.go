@@ -12,4 +12,9 @@ type Repository interface {
 	// Snapshot returns the original snapshot for an existing key in any state.
 	// A missing or unreadable snapshot is an error.
 	Snapshot(ctx context.Context, key Key) (Snapshot, error)
+
+	// Claim atomically moves a queued task to Planning. Only the winner
+	// receives the stored snapshot. A missing task or one outside Queued returns
+	// a zero snapshot, false and no error.
+	Claim(ctx context.Context, key Key) (snapshot Snapshot, claimed bool, err error)
 }

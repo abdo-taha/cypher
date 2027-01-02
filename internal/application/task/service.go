@@ -1,4 +1,4 @@
-// Package task coordinates task creation from verified watcher candidates.
+// Package task coordinates snapshot capture, queueing and claiming.
 package task
 
 import (

@@ -89,12 +89,18 @@ esac
 	if err != nil || !verified || got != want {
 		t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
 	}
-	t.Run("queue verified candidate", func(t *testing.T) {
+	t.Run("queue and claim verified candidate", func(t *testing.T) {
+		if result, err := taskService.Enqueue(ctx, scan.Candidates[0]); err != nil || result != taskapp.Queued {
+			t.Fatalf("enqueue=%q err=%v", result, err)
+		}
+		claimed, won, err := taskService.Claim(ctx, want.Key)
+		if err != nil || !won || claimed != want {
+			t.Fatalf("claim=%+v won=%v err=%v", claimed, won, err)
+		}
 		for _, tc := range []struct {
 			body string
 			want taskapp.EnqueueResult
 		}{
-			{details, taskapp.Queued},
 			{details, taskapp.Duplicate},
 			{strings.Replace(details, "- pass", "- changed", 1), taskapp.ReapprovalRequired},
 		} {
@@ -107,6 +113,9 @@ esac
 		saved, err := storage.Tasks().Snapshot(ctx, want.Key)
 		if err != nil || saved != want {
 			t.Fatalf("saved=%+v err=%v", saved, err)
+		}
+		if got, won, err := taskService.Claim(ctx, want.Key); err != nil || won || got != (task.Snapshot{}) {
+			t.Fatalf("repeat claim=%+v won=%v err=%v", got, won, err)
 		}
 	})
 	for _, tc := range []struct {
