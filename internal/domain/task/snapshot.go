@@ -5,6 +5,7 @@ import (
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
+	"github.com/abdo-taha/cypher/internal/domain/issue"
 )
 
 // Snapshot holds the issue text and repository revision verified at capture.
@@ -32,5 +33,10 @@ func (s Snapshot) Validate() error {
 // SameIssueContent compares issue text exactly. Branch and revision changes
 // alone do not require reapproval of the issue.
 func (s Snapshot) SameIssueContent(other Snapshot) bool {
-	return s.Title == other.Title && s.Body == other.Body && s.AcceptanceCriteria == other.AcceptanceCriteria
+	return s.IssueContent() == other.IssueContent()
+}
+
+// IssueContent returns the exact text verified at capture.
+func (s Snapshot) IssueContent() issue.Content {
+	return issue.Content{Title: s.Title, Body: s.Body, AcceptanceCriteria: s.AcceptanceCriteria}
 }

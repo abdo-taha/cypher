@@ -33,6 +33,9 @@ func requireUnavailable(t *testing.T, tasks task.Repository, key task.Key) {
 func requireLost(t *testing.T, lease task.Lease) {
 	t.Helper()
 	ctx := context.Background()
+	if got, ok, err := lease.QueuedSnapshot(ctx); err != nil || ok || got != (task.Snapshot{}) {
+		t.Fatalf("stale snapshot=%+v queued=%v err=%v", got, ok, err)
+	}
 	if renewed, err := lease.Renew(ctx); err != nil || renewed {
 		t.Fatalf("stale renewal=%v err=%v", renewed, err)
 	}
@@ -96,10 +99,18 @@ func TestTaskLeaseExpiryAndRenewal(t *testing.T) {
 	if _, err := tasks.Enqueue(ctx, original); err != nil {
 		t.Fatal(err)
 	}
+	queued := lockTask(t, tasks, original.Key)
+	if _, err := db.Exec("UPDATE task_leases SET expires_at_ms=0"); err != nil {
+		t.Fatal(err)
+	}
+	requireLost(t, queued)
 	if _, err := db.Exec("UPDATE tasks SET state='AwaitingApproval'"); err != nil {
 		t.Fatal(err)
 	}
 	lease := lockTask(t, tasks, original.Key)
+	if got, ok, err := lease.QueuedSnapshot(ctx); err != nil || ok || got != (task.Snapshot{}) {
+		t.Fatalf("nonqueued snapshot=%+v queued=%v err=%v", got, ok, err)
+	}
 	deadline := lease.ExpiresAt()
 	if !deadline.After(time.Now()) {
 		t.Fatalf("deadline=%v", deadline)

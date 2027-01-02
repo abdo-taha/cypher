@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
@@ -50,16 +51,28 @@ func (r *TaskRepository) Snapshot(ctx context.Context, key task.Key) (task.Snaps
 		FROM tasks
 		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
 		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?`
-	snapshot := task.Snapshot{Key: key}
-	err := r.db.QueryRowContext(ctx, query,
+	row := r.db.QueryRowContext(ctx, query,
 		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
-		key.Repository.Source, key.Repository.ID, key.ApprovalEventID).Scan(
+		key.Repository.Source, key.Repository.ID, key.ApprovalEventID)
+	snapshot, found, err := readSnapshot(row, key)
+	if err == nil && !found {
+		return task.Snapshot{}, storageError(sql.ErrNoRows, "could not read task snapshot")
+	}
+	return snapshot, err
+}
+
+func readSnapshot(row *sql.Row, key task.Key) (task.Snapshot, bool, error) {
+	snapshot := task.Snapshot{Key: key}
+	err := row.Scan(
 		&snapshot.Title, &snapshot.Body, &snapshot.AcceptanceCriteria, &snapshot.TargetBranch, &snapshot.RepositoryRevision)
+	if errors.Is(err, sql.ErrNoRows) {
+		return task.Snapshot{}, false, nil
+	}
 	if err != nil {
-		return task.Snapshot{}, storageError(err, "could not read task snapshot")
+		return task.Snapshot{}, false, storageError(err, "could not read task snapshot")
 	}
 	if err := snapshot.Validate(); err != nil {
-		return task.Snapshot{}, storageError(err, "invalid stored task snapshot")
+		return task.Snapshot{}, false, storageError(err, "invalid stored task snapshot")
 	}
-	return snapshot, nil
+	return snapshot, true, nil
 }

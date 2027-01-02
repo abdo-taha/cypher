@@ -25,6 +25,9 @@ type Repository interface {
 // Renew and Release return false without error when ownership has been lost.
 // Stop protected work on expiry, failed renewal or release.
 type Lease interface {
+	// QueuedSnapshot returns the original input only if this lease still
+	// owns a queued task. Other states and lost ownership return false.
+	QueuedSnapshot(ctx context.Context) (Snapshot, bool, error)
 	// ExpiresAt returns the last confirmed deadline, not proof of ownership.
 	ExpiresAt() time.Time
 	// Renew sets a new deadline using the original duration from now.

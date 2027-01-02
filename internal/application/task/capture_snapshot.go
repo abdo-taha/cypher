@@ -7,6 +7,7 @@ import (
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
 	"github.com/abdo-taha/cypher/internal/application/watcher"
+	"github.com/abdo-taha/cypher/internal/domain/approval"
 	"github.com/abdo-taha/cypher/internal/domain/issue"
 	"github.com/abdo-taha/cypher/internal/domain/task"
 )
@@ -46,26 +47,43 @@ func (s *Service) CaptureSnapshot(ctx context.Context, candidate watcher.Candida
 }
 
 func (s *Service) readApproved(ctx context.Context, candidate watcher.Candidate) (issue.Issue, bool, error) {
-	if err := ctx.Err(); err != nil {
-		return issue.Issue{}, false, err
-	}
-	current, err := s.issues.ReadIssue(ctx, candidate.IssueID)
+	current, err := s.readIssue(ctx, candidate.IssueID)
 	if err != nil {
-		return issue.Issue{}, false, apperr.Wrap(err, "read issue")
-	}
-	if err := ctx.Err(); err != nil {
 		return issue.Issue{}, false, err
 	}
-	if current.ID != candidate.IssueID {
-		return issue.Issue{}, false, apperr.New(apperrcodes.InvalidResponse, "unexpected issue identity")
+	event, eligible, err := s.readApproval(ctx, current)
+	return current, eligible && event == candidate.Event, err
+}
+
+func (s *Service) readIssue(ctx context.Context, id string) (issue.Issue, error) {
+	if err := ctx.Err(); err != nil {
+		return issue.Issue{}, err
 	}
-	current.History, err = s.issues.ApprovalHistory(ctx, current.ID)
+	current, err := s.issues.ReadIssue(ctx, id)
 	if err != nil {
-		return issue.Issue{}, false, apperr.Wrap(err, "read approval history")
+		return issue.Issue{}, apperr.Wrap(err, "read issue")
 	}
 	if err := ctx.Err(); err != nil {
-		return issue.Issue{}, false, err
+		return issue.Issue{}, err
 	}
+	if current.ID != id {
+		return issue.Issue{}, apperr.New(apperrcodes.InvalidResponse, "unexpected issue identity")
+	}
+	return current, nil
+}
+
+func (s *Service) readApproval(ctx context.Context, current issue.Issue) (approval.Event, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return approval.Event{}, false, err
+	}
+	history, err := s.issues.ApprovalHistory(ctx, current.ID)
+	if err != nil {
+		return approval.Event{}, false, apperr.Wrap(err, "read approval history")
+	}
+	if err := ctx.Err(); err != nil {
+		return approval.Event{}, false, err
+	}
+	current.History = history
 	event, eligible := s.policy.Evaluate(current)
-	return current, eligible && event == candidate.Event, nil
+	return event, eligible, nil
 }

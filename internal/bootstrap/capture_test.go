@@ -109,14 +109,21 @@ esac
 		if err != nil || saved != want {
 			t.Fatalf("saved=%+v err=%v", saved, err)
 		}
-		lease, acquired, err := taskService.Lock(ctx, want.Key, time.Minute)
-		if err != nil || !acquired || lease == nil {
-			t.Fatalf("acquired=%v err=%v", acquired, err)
+		edited, err := taskService.ValidateForPlanning(ctx, want.Key, time.Minute)
+		if err != nil || edited != (taskapp.PlanningValidation{Status: taskapp.PlanningReapprovalRequired}) {
+			t.Fatalf("edited=%+v err=%v", edited, err)
 		}
-		if _, ok, err := taskService.Lock(ctx, want.Key, time.Minute); err != nil || ok {
-			t.Fatalf("second lock=%v err=%v", ok, err)
+		t.Setenv("DETAILS", details)
+		t.Setenv("BRANCH", strings.Replace(branch, sha, strings.Repeat("b", 40), 1))
+		ready, err := taskService.ValidateForPlanning(ctx, want.Key, time.Minute)
+		if err != nil || ready.Status != taskapp.PlanningReady || ready.Snapshot != want || ready.Lease == nil {
+			t.Fatalf("ready=%+v err=%v", ready, err)
 		}
-		if ok, err := lease.Release(ctx); err != nil || !ok {
+		busy, err := taskService.ValidateForPlanning(ctx, want.Key, time.Minute)
+		if err != nil || busy != (taskapp.PlanningValidation{Status: taskapp.PlanningSkipped}) {
+			t.Fatalf("busy=%+v err=%v", busy, err)
+		}
+		if ok, err := ready.Lease.Release(ctx); err != nil || !ok {
 			t.Fatalf("release=%v err=%v", ok, err)
 		}
 	})

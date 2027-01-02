@@ -102,3 +102,18 @@ func (l *taskLease) Release(ctx context.Context) (bool, error) {
 	}
 	return rows == 1, nil
 }
+
+func (l *taskLease) QueuedSnapshot(ctx context.Context) (task.Snapshot, bool, error) {
+	const query = `SELECT title, body, acceptance_criteria, target_branch, repository_revision
+		FROM tasks JOIN task_leases USING (
+			issue_source, issue_project_id, issue_id, repository_source, repository_id, approval_event_id
+		)
+		WHERE issue_source = ? AND issue_project_id = ? AND issue_id = ?
+		  AND repository_source = ? AND repository_id = ? AND approval_event_id = ?
+		  AND state = 'Queued' AND owner_token = ? AND expires_at_ms > ` + nowMillis
+	key := l.key
+	row := l.db.QueryRowContext(ctx, query,
+		key.Issue.Source, key.Issue.ProjectID, key.Issue.ID,
+		key.Repository.Source, key.Repository.ID, key.ApprovalEventID, l.token)
+	return readSnapshot(row, key)
+}
