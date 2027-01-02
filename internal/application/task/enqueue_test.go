@@ -14,9 +14,9 @@ import (
 )
 
 type fakeTasks struct {
-	saved                        map[task.Key]task.Snapshot
-	insertErr, readErr, claimErr error
-	writes, reads, claims        int
+	saved              map[task.Key]task.Snapshot
+	insertErr, readErr error
+	writes, reads      int
 }
 
 func (f *fakeTasks) Enqueue(_ context.Context, snapshot task.Snapshot) (bool, error) {
@@ -46,9 +46,8 @@ func (f *fakeTasks) Snapshot(_ context.Context, key task.Key) (task.Snapshot, er
 	return saved, nil
 }
 
-func (f *fakeTasks) Claim(context.Context, task.Key) (task.Snapshot, bool, error) {
-	f.claims++
-	return task.Snapshot{}, false, f.claimErr
+func (f *fakeTasks) Lock(context.Context, task.Key, time.Duration) (task.Lease, bool, error) {
+	return nil, false, errors.New("unexpected lock during enqueue")
 }
 
 func TestEnqueue(t *testing.T) {
@@ -63,7 +62,7 @@ func TestEnqueue(t *testing.T) {
 	check := func(want EnqueueResult) {
 		t.Helper()
 		got, err := s.Enqueue(context.Background(), candidate)
-		if err != nil || got != want || tasks.claims != 0 {
+		if err != nil || got != want {
 			t.Fatalf("got %q err=%v want %q", got, err, want)
 		}
 	}

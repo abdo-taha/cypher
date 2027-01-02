@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abdo-taha/cypher/internal/apperr"
 	"github.com/abdo-taha/cypher/internal/apperr/apperrcodes"
@@ -89,18 +90,12 @@ esac
 	if err != nil || !verified || got != want {
 		t.Fatalf("got %+v verified=%v err=%v", got, verified, err)
 	}
-	t.Run("queue and claim verified candidate", func(t *testing.T) {
-		if result, err := taskService.Enqueue(ctx, scan.Candidates[0]); err != nil || result != taskapp.Queued {
-			t.Fatalf("enqueue=%q err=%v", result, err)
-		}
-		claimed, won, err := taskService.Claim(ctx, want.Key)
-		if err != nil || !won || claimed != want {
-			t.Fatalf("claim=%+v won=%v err=%v", claimed, won, err)
-		}
+	t.Run("queue verified candidate", func(t *testing.T) {
 		for _, tc := range []struct {
 			body string
 			want taskapp.EnqueueResult
 		}{
+			{details, taskapp.Queued},
 			{details, taskapp.Duplicate},
 			{strings.Replace(details, "- pass", "- changed", 1), taskapp.ReapprovalRequired},
 		} {
@@ -114,8 +109,15 @@ esac
 		if err != nil || saved != want {
 			t.Fatalf("saved=%+v err=%v", saved, err)
 		}
-		if got, won, err := taskService.Claim(ctx, want.Key); err != nil || won || got != (task.Snapshot{}) {
-			t.Fatalf("repeat claim=%+v won=%v err=%v", got, won, err)
+		lease, acquired, err := taskService.Lock(ctx, want.Key, time.Minute)
+		if err != nil || !acquired || lease == nil {
+			t.Fatalf("acquired=%v err=%v", acquired, err)
+		}
+		if _, ok, err := taskService.Lock(ctx, want.Key, time.Minute); err != nil || ok {
+			t.Fatalf("second lock=%v err=%v", ok, err)
+		}
+		if ok, err := lease.Release(ctx); err != nil || !ok {
+			t.Fatalf("release=%v err=%v", ok, err)
 		}
 	})
 	for _, tc := range []struct {

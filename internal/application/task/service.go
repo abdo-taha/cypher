@@ -1,4 +1,4 @@
-// Package task coordinates snapshot capture, queueing and claiming.
+// Package task coordinates snapshot capture, queueing and task locking.
 package task
 
 import (
